@@ -167,3 +167,70 @@ select:focus-visible{outline:3px solid #9b3024;outline-offset:2px}
 #title+ .title-feedback{margin-top:7px;margin-bottom:14px}
 @media(max-width:849px){.row.selected .row-due{color:#e5d5b7}.row.selected .row-due.urgent{color:#ffd09b}.row .rank-control{grid-template-columns:23px minmax(0,1fr) 23px}.row .rank-control button{width:23px}.row .rank-controls{gap:6px;grid-template-columns:minmax(0,.75fr) minmax(0,1fr) minmax(0,1fr)}.row .rank-control span.rank-stars{font-size:9px}.row .rank-caption{font-size:9px}.cell-coordinate .rank-stars{font-size:8px}}
 @media(max-width:370px){#list .row,#missingList .row{padding-inline:6px}.row .rank-controls{gap:4px;grid-template-columns:minmax(0,.65fr) minmax(0,1fr) minmax(0,1fr)}.row .rank-control{grid-template-columns:20px minmax(0,1fr) 20px}.row .rank-control button{width:20px}.row .rank-control span.rank-stars{font-size:8px}.row .rank-caption{font-size:8px}.row-due{font-size:9px;padding-left:0}.cell-coordinate .rank-stars{font-size:7px}}
+
+/* Keep the action bar visible while the editor fields scroll. */
+#editor[open] {
+  display:flex;
+  flex-direction:column;
+  box-sizing:border-box;
+  max-height:calc(100dvh - 32px);
+  padding:16px 16px 14px;
+  overflow:hidden;
+}
+#editor .topline {
+  flex:none;
+  gap:8px;
+  margin:0;
+  padding:0 0 8px;
+}
+#editor .topline h2 { margin:0; }
+#editor #closeEditor { min-width:44px; min-height:44px; padding:4px; }
+#editor .editor-fields {
+  min-height:0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  padding:0 4px 2px;
+}
+#editor .editor-fields > label,
+#editor .editor-ranks label { margin:7px 0 4px; }
+#editor .editor-fields input,
+#editor .editor-fields textarea,
+#editor .editor-fields select {
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+  font-size:16px;
+}
+#editor .editor-fields input { padding:7px 8px; min-height:40px; }
+#editor .editor-ranks { margin:4px 0 8px; gap:8px; }
+#editor .editor-ranks select { padding:5px 4px; }
+#editor #title + .title-feedback { margin:4px 0 5px; }
+#editor .title-preview { padding-block:2px; }
+#editor .title-hint { margin:3px 0; }
+#editor .editor-extra { border-top:1px solid #c4af8a; }
+#editor .editor-extra summary {
+  display:list-item;
+  box-sizing:border-box;
+  min-height:40px;
+  padding:10px 2px;
+  cursor:pointer;
+  color:#7f3e2d;
+  font-size:14px;
+}
+#editor .editor-extra textarea { display:block; margin:0 0 8px; }
+#editor .editor-actions {
+  flex:none;
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:5px;
+  margin:4px 0 0;
+  padding-top:9px;
+  border-top:1px solid #af8d59;
+}
+#editor .editor-actions:has(#start[hidden]) { grid-template-columns:repeat(3,minmax(0,1fr)); }
+#editor .editor-actions button {
+  min-width:0;
+  min-height:44px;
+  padding:5px 2px;
+  line-height:1.25;
+}
