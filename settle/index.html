@@ -20,6 +20,20 @@ main{padding-block:25px 44px}.toolbar,.actions,.heading,.people,.tabs{display:fl
 dialog{max-width:min(calc(100% - 20px),650px);width:100%;max-height:calc(100dvh - 20px);padding:0;overflow:auto;border:1px solid var(--line);border-radius:18px;color:var(--ink);background:#fff;box-shadow:0 16px 70px #101f2933}dialog::backdrop{background:#10251fc0}.dialog-head,.dialog-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 16px;background:#fff;position:sticky;z-index:1}.dialog-head{top:0;border-bottom:1px solid var(--line)}.dialog-foot{bottom:0;border-top:1px solid var(--line)}.dialog-foot .actions{justify-content:flex-end}.dialog-body{display:grid;gap:13px;padding:15px 16px}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.full{grid-column:1/-1}.amounts{display:grid;gap:7px}.amount-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,.7fr);align-items:center;gap:8px}.amount-row .wrap{font-weight:600}.checks{display:flex;gap:6px;align-items:center}.option{display:flex;gap:8px;align-items:center}.member-fields{display:grid;gap:8px}.member-fields label{display:flex;align-items:center;gap:8px}.member-fields button{min-width:max-content}.error{font-size:.875rem;font-weight:650}.toast{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--deep);color:#fff;border-radius:12px;padding:9px 14px;max-width:calc(100% - 24px);width:max-content;z-index:10}.toast:empty,.print-only,[hidden]{display:none!important}
 @media(max-width:740px){.layout{display:flex;flex-direction:column;gap:13px}.layout>*{width:100%}.side{display:contents}.settlement{order:0}.ledger{order:1}.balance{order:2}.hero{padding:19px 0 14px}.row{grid-template-columns:3em minmax(0,1fr) max-content;gap:4px 8px}}
 @media(max-width:430px){.bar{min-height:58px}.bar button,.toolbar button{font-size:.875rem;padding-inline:9px}.toolbar label{flex:1;min-width:128px}.row small,.row time{font-size:.875rem}.amount-row{grid-template-columns:minmax(0,1fr) minmax(87px,.65fr)}}
+html,body{overflow-x:clip;touch-action:pan-y pinch-zoom}
+input,select,textarea{min-inline-size:0;max-inline-size:100%;font-size:max(16px,1em)}
+input[type=date]{display:block;-webkit-appearance:none;appearance:none}
+input[type=date]::-webkit-date-and-time-value{min-inline-size:0;text-align:left}
+.fields>label{min-inline-size:0;overflow-wrap:anywhere}
+#share-value{width:100%;resize:vertical;font-family:inherit;border:1px solid #b9ccc3;border-radius:9px;padding:8px}
+@media(max-width:740px){
+  html:has(#editor[open]){overflow-y:hidden}
+  #editor{position:fixed;inset:var(--editor-top,0px) 0 auto;margin:0;width:100%;max-width:none;height:var(--editor-height,100dvh);max-height:var(--editor-height,100dvh);border:0;border-radius:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scroll-padding:72px 0 76px}
+  #editor form{display:flex;flex-direction:column;min-height:100%}
+  #editor .dialog-body{flex:1 0 auto;min-width:0;align-content:start}
+  #editor .dialog-foot{flex-wrap:wrap;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+  #editor .dialog-foot .actions{margin-inline-start:auto}
+}
 @page{size:A4;margin:12mm}
 @media print{body{background:#fff;color:#111;font-size:10pt}header,main,dialog,.toast{display:none!important}.print-only{display:block!important}.print-only h1{font-size:20pt}.print-only h2{margin:12pt 0 3pt;font-size:13pt;break-after:avoid}.print-only table{border-collapse:collapse;width:100%}.print-only th,.print-only td{border-bottom:1px solid #bbb;text-align:left;padding:4pt;vertical-align:top}.print-only tr{break-inside:avoid}.print-only thead{display:table-header-group}.print-only .num{text-align:right;white-space:nowrap}.print-only p{margin-bottom:4pt}}
 </style>
@@ -60,6 +74,25 @@ let preferredDate = '';
 let toastTimer;
 const app = $('#app');
 const dialog = $('#editor');
+const mobileEditor = matchMedia('(max-width: 740px)');
+const viewport = window.visualViewport;
+let editorFrame = 0;
+function positionEditor() {
+  if (!dialog.open || !mobileEditor.matches || !viewport || Math.abs(viewport.scale-1) > 0.01) return;
+  dialog.style.setProperty('--editor-height',Math.floor(viewport.height)+'px');
+  dialog.style.setProperty('--editor-top',Math.round(viewport.offsetTop)+'px');
+  cancelAnimationFrame(editorFrame);
+  editorFrame = requestAnimationFrame(() => {
+    const focused = document.activeElement;
+    if (!dialog.open || !focused?.matches('.dialog-body :is(input,select,textarea)')) return;
+    const field = focused.getBoundingClientRect();
+    const top = dialog.querySelector('.dialog-head').getBoundingClientRect().bottom + 8;
+    const bottom = dialog.querySelector('.dialog-foot').getBoundingClientRect().top - 8;
+    if (field.height > bottom-top) return;
+    if (field.bottom > bottom) dialog.scrollTop += field.bottom-bottom;
+    else if (field.top < top) dialog.scrollTop += field.top-top;
+  });
+}
 const getSheet = () => shared || state.sheets.find(sheet => sheet.id === state.active) || state.sheets[0];
 const personName = (sheet, personId) => sheet.people.find(person => person.id === personId)?.name || '不明';
 function save() {
@@ -172,8 +205,8 @@ function loadShare() {
   } catch { shareError = true; }
 }
 const typeLabel = {expense:'支出',carry:'繰り越し',payment:'送金済み'};
-function mapLabel(sheet, map) {
-  return sheet.people.filter(person => map[person.id]).map(person => person.name + ' ' + yen(map[person.id])).join(' ／ ');
+function mapLabel(sheet, map, separator = ' ／ ') {
+  return sheet.people.filter(person => map[person.id]).map(person => person.name + ' ' + yen(map[person.id])).join(separator);
 }
 function direction(sheet, row) {
   return personName(sheet,row.from) + ' → ' + personName(sheet,row.to);
@@ -204,7 +237,7 @@ function render() {
     '<div class="layout"><aside class="side"><section class="card settlement"><div class="heading"><h2>最終精算</h2><span class="muted">支出合計 '+yen(result.expenses)+'</span></div>'+
     (result.transfers.length ? result.transfers.map(t => '<div class="transfer"><span>'+esc(direction(sheet,t))+'</span><strong>'+yen(t.amount)+'</strong></div>').join('') :
       '<div class="transfer"><span>'+(sheet.rows.length?'送金は不要です':'明細を追加すると、精算額が表示されます')+'</span></div>')+
-    '<div class="actions"><button class="soft" data-action="copy">結果をコピー</button><button class="soft" data-action="print">PDF・印刷</button><button data-action="share">共有リンク</button><button data-action="export">JSON保存</button></div></section>'+
+    '<div class="actions"><button class="soft" data-action="copy">結果をコピー</button><button class="soft" data-action="pdf">PDFを保存</button><button data-action="share">共有リンク</button><button data-action="export">JSON保存</button></div></section>'+
     '<section class="card balance totals"><h2>参加者別の内訳</h2>'+
     result.people.map(p => '<div class="total-person"><strong class="wrap">'+esc(p.name)+'</strong><b class="'+(p.balance>0?'up':p.balance<0?'down':'')+'">'+(p.balance>0?'受取 ':p.balance<0?'支払 ':'')+yen(Math.abs(p.balance))+'</b><small>立替 '+yen(p.paid)+' ／ 負担 '+yen(p.owed)+(p.adjustment?' ／ 調整 '+(p.adjustment>0?'+':'−')+yen(Math.abs(p.adjustment)):'')+'</small></div>').join('')+
     '</section></aside><section class="card ledger"><div class="heading"><h2>明細</h2>'+
@@ -225,6 +258,8 @@ function showDialog(title,body,saveLabel='保存',extra='') {
   dialog.innerHTML = '<form id="dialog-form"><div class="dialog-head"><h2 id="dialog-title">'+title+'</h2><button type="button" data-dialog="close">閉じる</button></div><div class="dialog-body">'+body+
     '<p class="error" id="form-error" role="alert" hidden></p></div><div class="dialog-foot">'+extra+'<div class="actions"><button type="button" data-dialog="close">キャンセル</button><button class="primary" type="submit">'+saveLabel+'</button></div></div></form>';
   if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
+  positionEditor();
   return $('#dialog-form');
 }
 function error(message) {
@@ -433,7 +468,7 @@ function resultText(sheet) {
   ].join('\n');
 }
 function shareDialog(title,value,help) {
-  showDialog(title,'<p class="muted">'+help+'</p><label>共有用テキスト<textarea id="share-value" readonly rows="5" style="width:100%;resize:vertical;font:inherit;border:1px solid #b9ccc3;border-radius:9px;padding:8px"></textarea></label>',
+  showDialog(title,'<p class="muted">'+help+'</p><label>共有用テキスト<textarea id="share-value" readonly rows="5"></textarea></label>',
     'コピー','<span></span>');
   const field = $('#share-value');
   field.value=value;
@@ -474,6 +509,182 @@ function printSheet(sheet) {
   $('#report').innerHTML = heading + settlement + balances + details;
   window.print();
 }
+function pdfFromImages(images) {
+  const parts = ['%PDF-1.4\n'];
+  const offsets = [0];
+  let offset = parts[0].length;
+  function append(part) {
+    parts.push(part);
+    offset += typeof part === 'string' ? part.length : part.size;
+  }
+  function object(...content) {
+    const number = offsets.length;
+    offsets.push(offset);
+    append(number+' 0 obj\n');
+    content.forEach(append);
+    append('\nendobj\n');
+  }
+  object('<< /Type /Catalog /Pages 2 0 R >>');
+  object('<< /Type /Pages /Count '+images.length+' /Kids ['+images.map((_,i)=>(3+i*3)+' 0 R').join(' ')+'] >>');
+  for (const {blob,width,height} of images) {
+    const page = offsets.length;
+    const instructions = 'q\n595.28 0 0 841.89 0 0 cm\n/Sheet Do\nQ\n';
+    object('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Sheet '+(page+1)+' 0 R >> >> /Contents '+(page+2)+' 0 R >>');
+    object('<< /Type /XObject /Subtype /Image /Width '+width+' /Height '+height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+blob.size+' >>\nstream\n',blob,'\nendstream');
+    object('<< /Length '+instructions.length+' >>\nstream\n'+instructions+'endstream');
+  }
+  const xref = offset;
+  append('xref\n0 '+offsets.length+'\n0000000000 65535 f \n');
+  for (const start of offsets.slice(1)) append(String(start).padStart(10,'0')+' 00000 n \n');
+  append('trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
+  return new Blob(parts,{type:'application/pdf'});
+}
+async function makePdf(sheet) {
+  // Render with the device's Japanese fonts so the PDF carries its own page image.
+  const width = 794, height = 1123, margin = 36, limit = height-58;
+  const canvas = document.createElement('canvas');
+  canvas.width = width*2; canvas.height = height*2;
+  const ctx = canvas.getContext('2d',{alpha:false});
+  if (!ctx) throw Error('Canvas unavailable');
+  ctx.scale(2,2);
+  ctx.textBaseline = 'middle';
+  const images = [], result = calculate(sheet);
+  let y;
+  function font(size,bold=false) {
+    ctx.font = (bold?'700 ':'400 ')+size+'px -apple-system, "Hiragino Sans", "Noto Sans CJK JP", "Yu Gothic", sans-serif';
+  }
+  function wrap(text,max) {
+    const lines = [];
+    for (const paragraph of String(text).split(/\r?\n/)) {
+      let line = '';
+      const tokens = paragraph.match(/\d[\d,]*(?:円)?|./gu) || [];
+      for (const token of tokens) {
+        if (line && ctx.measureText(line+token).width > max) {lines.push(line.trimEnd());line='';}
+        line += line ? token : token.trimStart();
+      }
+      lines.push(line);
+    }
+    return lines;
+  }
+  function startPage() {
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);
+    ctx.fillStyle='#162623';y=margin;
+  }
+  async function addPage() {
+    font(14);ctx.fillStyle='#506460';
+    ctx.fillText((images.length+1)+'ページ',margin,height-30);
+    const blob = await new Promise((resolve,reject)=>{
+      canvas.toBlob(image=>image?resolve(image):reject(Error('PDF page unavailable')),'image/jpeg',0.9);
+    });
+    images.push({blob,width:canvas.width,height:canvas.height});
+    startPage();
+  }
+  async function paragraph(text,size,bold=false) {
+    const step = size+8;
+    font(size,bold);
+    for (const line of wrap(text,width-margin*2)) {
+      if (y+step > limit) {await addPage();font(size,bold);}
+      ctx.fillText(line,margin,y+step/2);y+=step;
+    }
+  }
+  async function table(title, columns, rows) {
+    if (!rows.length) return;
+    const lineHeight = 23, pad = 7, tableWidth = width-margin*2;
+    const sizes = columns.map(([,fraction])=>tableWidth*fraction);
+    function draw(cells, lines, header=false) {
+      const rowHeight = lines*lineHeight+pad*2;
+      ctx.fillStyle=header?'#edf4ef':'#fff';
+      ctx.fillRect(margin,y,tableWidth,rowHeight);
+      ctx.fillStyle='#162623';
+      let x=margin;
+      cells.forEach((cell,i)=>{
+        cell.forEach((line,j)=>ctx.fillText(line,x+pad,y+pad+lineHeight*(j+0.5)));
+        x += sizes[i];
+      });
+      y += rowHeight;
+      ctx.fillStyle='#dce5e0';ctx.fillRect(margin,y-1,tableWidth,1);
+      ctx.fillStyle='#162623';
+    }
+    function header() {
+      font(15,true);
+      draw(columns.map(([label])=>[label]),1,true);
+      font(16);
+    }
+    if (y+116 > limit) await addPage();
+    y += 12;
+    await paragraph(title,20,true);
+    header();
+    for (const row of rows) {
+      const cells = row.map((value,i)=>wrap(value,sizes[i]-pad*2));
+      const lines = Math.max(...cells.map(cell=>cell.length));
+      const rowHeight = lines*lineHeight+pad*2;
+      if (rowHeight <= limit-margin-(lineHeight+pad*2) && y+rowHeight > limit) {
+        await addPage();header();
+      }
+      let cursor=0;
+      while (cursor < lines) {
+        if (y+lineHeight+pad*2 > limit) {await addPage();header();}
+        const count = Math.min(lines-cursor,Math.floor((limit-y-pad*2)/lineHeight));
+        draw(cells.map(cell=>cell.slice(cursor,cursor+count)),count);
+        cursor += count;
+      }
+    }
+  }
+  startPage();
+  await paragraph(sheet.title,28,true);
+  await paragraph('支出合計  '+yen(result.expenses),16);
+  y += 12;
+  await paragraph('最終精算',22,true);
+  for (const transfer of result.transfers) await paragraph(direction(sheet,transfer)+'  '+yen(transfer.amount),19,true);
+  if (!result.transfers.length) await paragraph('送金は不要です。',17);
+  await table('参加者別の内訳',[['名前',.23],['立替',.18],['負担',.18],['繰り越し・送金調整',.21],['精算残額',.20]],
+    result.people.map(p=>[p.name,yen(p.paid),yen(p.owed),yen(p.adjustment),(p.balance>0?'受取 ':p.balance<0?'支払 ':'')+yen(Math.abs(p.balance))]));
+  await table('支出明細',[['日付',.15],['タイトル',.20],['金額',.15],['支払',.25],['負担',.25]],
+    rowsFor(sheet,'expense').reverse().map(row=>[row.date || '—',row.title,yen(row.amount),mapLabel(sheet,row.paid,'\n'),mapLabel(sheet,row.owed,'\n')]));
+  for (const type of ['carry','payment']) {
+    await table(typeLabel[type]+'明細',[['日付',.15],['タイトル',.30],['送金方向',.35],['金額',.20]],
+      rowsFor(sheet,type).reverse().map(row=>[row.date || '—',row.title,direction(sheet,row),yen(row.amount)]));
+  }
+  await addPage();
+  return pdfFromImages(images);
+}
+async function savePdf(sheet) {
+  const form = showDialog('精算シートのPDF',
+    '<p id="pdf-status" class="muted" role="status">PDFを作成中…</p><div class="actions"><button type="button" id="pdf-share" hidden>PDFを共有</button><button type="button" id="pdf-print">印刷</button></div>',
+    'ダウンロード','<span></span>');
+  const download = form.querySelector('[type=submit]');
+  download.disabled = true;
+  $('#pdf-print').onclick = () => {dialog.close();printSheet(sheet);};
+  const status = $('#pdf-status');
+  try {
+    await document.fonts?.ready;
+    const blob = await makePdf(sheet);
+    if (!dialog.open || !form.isConnected) return;
+    const name = sheet.title.replace(/[<>:"/\\|?*]/g,'_')+'.pdf';
+    const file = new File([blob],name,{type:blob.type});
+    const url = URL.createObjectURL(file);
+    dialog.addEventListener('close',()=>setTimeout(()=>URL.revokeObjectURL(url),60000),{once:true});
+    form.onsubmit = event => {
+      event.preventDefault();
+      const link = document.createElement('a');
+      link.href=url;link.download=name;
+      form.append(link);link.click();link.remove();
+    };
+    download.disabled = false;
+    status.textContent = '精算結果と明細をPDFにまとめました。';
+    const share = $('#pdf-share');
+    const shareData = {files:[file]};
+    if (navigator.share && navigator.canShare?.(shareData)) {
+      share.hidden = false;
+      share.onclick = async () => {
+        try {await navigator.share(shareData);}
+        catch (err) {if (err.name!=='AbortError') error('共有できませんでした。ダウンロードをお試しください。');}
+      };
+    }
+  } catch {
+    status.textContent = 'PDFを作成できませんでした。「印刷」からPDFに保存できます。';
+  }
+}
 function newSelection(sheetId) {
   state.active=sheetId;shared=null;shareError=false;clearHash();preferredDate='';tab='expense';save();render();
 }
@@ -490,7 +701,7 @@ document.addEventListener('click',event=>{
     case 'add': editEntry(sheet);break;
     case 'edit': editEntry(sheet,sheet.rows.find(row=>row.id===button.dataset.id));break;
     case 'tab': tab=button.dataset.type;render();app.querySelector('[data-type="'+tab+'"]').focus();break;
-    case 'print': printSheet(sheet);break;
+    case 'pdf': void savePdf(sheet);break;
     case 'export': exportSheet(sheet);break;
     case 'share': shareLink(sheet);break;
     case 'copy': void copyResult(sheet);break;
@@ -513,6 +724,9 @@ window.addEventListener('hashchange',()=>{
   if(dialog.open) dialog.close();
   shared=null;shareError=false;tab='expense';loadShare();render();
 });
+viewport?.addEventListener('resize',positionEditor);
+viewport?.addEventListener('scroll',positionEditor);
+dialog.addEventListener('focusin',positionEditor);
 loadShare();
 render();
 </script>
