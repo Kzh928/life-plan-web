@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f7fb">
+  <title>1行ずつコピー</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, "Hiragino Sans", "Yu Gothic", sans-serif;
+      background: #f4f7fb;
+      color: #172844;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main {
+      width: min(100% - 2rem, 44rem);
+      margin: clamp(2rem, 8vw, 5rem) auto;
+    }
+    h1 {
+      margin: 0 0 1.5rem;
+      font-size: clamp(1.65rem, 6vw, 2.4rem);
+      letter-spacing: -.04em;
+    }
+    label { display: block; margin-bottom: .55rem; font-weight: 650; }
+    textarea {
+      display: block;
+      width: 100%;
+      padding: .85rem 1rem;
+      border: 1px solid #abbad0;
+      border-radius: .85rem;
+      background: #fff;
+      color: inherit;
+      font: inherit;
+      line-height: 1.6;
+      resize: vertical;
+    }
+    textarea::placeholder { color: #63738a; }
+    :focus-visible { outline: 3px solid #3267ce; outline-offset: 3px; }
+    ul {
+      display: grid;
+      gap: .55rem;
+      padding: 0;
+      margin: 1.2rem 0 0;
+      list-style: none;
+    }
+    li {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: .75rem;
+      padding: .55rem .55rem .55rem .95rem;
+      border: 1px solid #dbe3ef;
+      border-radius: .75rem;
+      background: #fff;
+    }
+    .line {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      line-height: 1.55;
+    }
+    button {
+      min-width: 6.25rem;
+      min-height: 44px;
+      padding: .5rem .7rem;
+      border: 0;
+      border-radius: .5rem;
+      color: #fff;
+      background: #2555b1;
+      font: inherit;
+      font-size: .9rem;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    button:hover { background: #194598; }
+    button.copied { background: #22634f; }
+    #status { color: #395573; margin-top: .8rem; }
+    #status:empty { margin: 0; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>1行ずつコピー</h1>
+    <label for="source">文章を貼り付け</label>
+    <textarea id="source" rows="5" placeholder="ここに複数行の文章を貼り付け" spellcheck="false"></textarea>
+    <ul id="lines" aria-label="コピーできる行"></ul>
+    <p id="status" role="status"></p>
+  </main>
+  <script>
+    const source = document.querySelector('#source');
+    const lines = document.querySelector('#lines');
+    const status = document.querySelector('#status');
+    let copiedButton;
+    let feedbackTimer;
+
+    function resetFeedback() {
+      clearTimeout(feedbackTimer);
+      if (copiedButton) {
+        copiedButton.textContent = 'コピー';
+        copiedButton.classList.remove('copied');
+        copiedButton = undefined;
+      }
+      status.textContent = '';
+    }
+
+    async function copyLine(line) {
+      try {
+        await navigator.clipboard.writeText(line);
+        return true;
+      } catch {
+        const field = document.createElement('textarea');
+        field.value = line;
+        field.readOnly = true;
+        field.style.cssText = 'position:fixed;left:0;top:0;opacity:0;pointer-events:none';
+        const focused = document.activeElement;
+        document.body.append(field);
+        try {
+          field.select();
+          field.setSelectionRange(0, field.value.length);
+          return document.execCommand('copy');
+        } catch {
+          return false;
+        } finally {
+          field.remove();
+          focused?.focus({ preventScroll: true });
+        }
+      }
+    }
+
+    function renderLines() {
+      resetFeedback();
+      const rows = document.createDocumentFragment();
+
+      for (const line of source.value.split(/\r\n?|\n/)) {
+        if (!line.trim()) continue;
+
+        const row = document.createElement('li');
+        const content = document.createElement('span');
+        content.className = 'line';
+        content.textContent = line;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = 'コピー';
+
+        button.addEventListener('click', async () => {
+          const copied = await copyLine(line);
+          if (!button.isConnected) return;
+          resetFeedback();
+          if (!copied) {
+            status.textContent = 'コピーできませんでした。行の文字を選択してコピーしてください。';
+            return;
+          }
+          copiedButton = button;
+          button.textContent = 'コピー済み';
+          button.classList.add('copied');
+          status.textContent = '1行コピーしました。';
+          feedbackTimer = setTimeout(resetFeedback, 1600);
+        });
+
+        row.append(content, button);
+        rows.append(row);
+      }
+
+      lines.replaceChildren(rows);
+    }
+
+    source.addEventListener('input', renderLines);
+    window.addEventListener('pageshow', renderLines);
+    renderLines();
+  </script>
+</body>
+</html>
