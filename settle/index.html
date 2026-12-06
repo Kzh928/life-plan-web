@@ -26,6 +26,11 @@ input[type=date]{display:block;-webkit-appearance:none;appearance:none}
 input[type=date]::-webkit-date-and-time-value{min-inline-size:0;text-align:left}
 .fields>label{min-inline-size:0;overflow-wrap:anywhere}
 #share-value{width:100%;resize:vertical;font-family:inherit;border:1px solid #b9ccc3;border-radius:9px;padding:8px}
+.ratio{background:#f3f6f4;border-radius:12px;padding:10px;min-width:0}
+.ratio summary{cursor:pointer;font-weight:700}
+.ratio-body{display:grid;gap:8px;margin-top:8px}
+.ratio-line{display:grid;grid-template-columns:minmax(0,1fr) minmax(64px,88px) minmax(0,1fr);align-items:center;gap:8px}
+.ratio-line output{text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 @media(max-width:740px){
   html:has(#editor[open]){overflow-y:hidden}
   #editor{position:fixed;inset:var(--editor-top,0px) 0 auto;margin:0;width:100%;max-width:none;height:var(--editor-height,100dvh);max-height:var(--editor-height,100dvh);border:0;border-radius:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scroll-padding:72px 0 76px}
@@ -63,6 +68,17 @@ const isMoney = n => Number.isSafeInteger(n) && n >= 0 && n <= 999999999;
 const isAllocated = type => type === 'expense' || type === 'income';
 const allocationKeys = type => type === 'income' ? ['received','shares'] : ['paid','owed'];
 const allocationLabels = type => type === 'income' ? ['受取額','取り分'] : ['支払額','負担額'];
+function splitByRatio(amount, weights) {
+  if (!isMoney(amount) || amount < 1 || weights.some(weight=>!Number.isSafeInteger(weight) || weight < 0 || weight > 999999)) return null;
+  const sum = total(weights);
+  if (!sum) return null;
+  const products = weights.map(weight=>amount*weight);
+  const shares = products.map(product=>(product-product%sum)/sum);
+  const remainder = amount-total(shares);
+  const order = products.map((product,index)=>({index,rest:product%sum})).sort((a,b)=>b.rest-a.rest);
+  for (const part of order.slice(0,remainder)) shares[part.index]++;
+  return shares;
+}
 const fresh = (title = '新しいシート', names = ['自分', '相手']) => ({version:1,id:id(),title,people:names.map(name => ({id:id(),name})),rows:[]});
 let storageOK = true;
 let state = {sheets:[],active:''};
@@ -127,8 +143,12 @@ function normalize(raw) {
   if (ids.size !== people.length || new Set(people.map(p => p.name)).size !== people.length) throw Error();
   const rows = raw.rows.map(row => {
     if (typeof row?.title !== 'string' || !row.title.trim() || row.title.length > 120 ||
-        typeof row.date !== 'string' || !validDate(row.date) || !isMoney(row.amount) || row.amount === 0) throw Error();
+        typeof row.date !== 'string' || !validDate(row.date)) throw Error();
     const base = {id:id(),type:row.type,title:row.title.trim(),date:row.date,amount:row.amount};
+    if (row.draft === true && row.date && row.amount === null && (isAllocated(row.type) || ['carry','payment'].includes(row.type))) {
+      return {...base,draft:true};
+    }
+    if (!isMoney(row.amount) || row.amount === 0) throw Error();
     if (isAllocated(row.type)) {
       for (const key of allocationKeys(row.type)) {
         base[key] = amountMap(row[key],people);
@@ -153,6 +173,7 @@ function calculate(sheet) {
   let expenses = 0;
   let income = 0;
   for (const row of sheet.rows) {
+    if (row.draft) continue;
     if (row.type === 'expense') {
       expenses += row.amount;
       for (const person of people) {
@@ -225,8 +246,8 @@ function mapLabel(sheet, map, separator = ' ／ ') {
 function direction(sheet, row) {
   return personName(sheet,row.from) + ' → ' + personName(sheet,row.to);
 }
-function rowsFor(sheet, type) {
-  return sheet.rows.filter(row => row.type === type).slice().reverse().sort((a,b) => b.date.localeCompare(a.date));
+function rowsFor(sheet, type, includeDrafts = true) {
+  return sheet.rows.filter(row => row.type === type && (includeDrafts || !row.draft)).reverse().sort((a,b) => b.date.localeCompare(a.date));
 }
 function render() {
   const sheet = getSheet();
@@ -250,7 +271,7 @@ function render() {
     (editable && storageOK ? '<p class="muted">このブラウザに自動保存</p>' : '')+'</div>'+status+
     '<div class="layout"><aside class="side"><section class="card settlement"><div class="heading"><h2>最終精算</h2><span class="muted">'+totalsLabel(result)+'</span></div>'+
     (result.transfers.length ? result.transfers.map(t => '<div class="transfer"><span>'+esc(direction(sheet,t))+'</span><strong>'+yen(t.amount)+'</strong></div>').join('') :
-      '<div class="transfer"><span>'+(sheet.rows.length?'送金は不要です':'明細を追加すると、精算額が表示されます')+'</span></div>')+
+      '<div class="transfer"><span>'+(sheet.rows.some(row=>!row.draft)?'送金は不要です':'金額の入った明細を保存すると、精算額が表示されます')+'</span></div>')+
     '<div class="actions"><button class="soft" data-action="copy">結果をコピー</button><button class="soft" data-action="pdf">PDFを保存</button><button data-action="share">共有リンク</button><button data-action="export">JSON保存</button></div></section>'+
     '<section class="card balance totals"><h2>参加者別の内訳</h2>'+
     result.people.map(p => '<div class="total-person"><strong class="wrap">'+esc(p.name)+'</strong><b class="'+(p.balance>0?'up':p.balance<0?'down':'')+'">'+(p.balance>0?'受取 ':p.balance<0?'支払 ':'')+yen(Math.abs(p.balance))+'</b><small>立替 '+yen(p.paid)+' ／ 負担 '+yen(p.owed)+incomeDetail(p)+(p.adjustment?' ／ 調整 '+(p.adjustment>0?'+':'−')+yen(Math.abs(p.adjustment)):'')+'</small></div>').join('')+
@@ -262,11 +283,11 @@ function render() {
     '</section></div>';
 }
 function entryHTML(sheet,row,editable) {
-  const info = isAllocated(row.type)
+  const info = row.draft ? '<small>下書き · 精算に未反映</small>' : isAllocated(row.type)
     ? allocationKeys(row.type).map((key,i)=>'<small>'+allocationLabels(row.type)[i]+' '+esc(mapLabel(sheet,row[key]))+'</small>').join('')
     : '<small>'+esc(direction(sheet,row))+'</small>';
   return '<li class="row"><time datetime="'+esc(row.date)+'" title="'+esc(row.date)+'">'+dateLabel(row.date)+'</time><div class="entry"><strong>'+esc(row.title)+'</strong>'+info+
-    (editable?'<button data-action="edit" data-id="'+esc(row.id)+'" aria-label="'+esc(row.title)+'を編集">編集</button>':'')+'</div><strong class="number">'+yen(row.amount)+'</strong></li>';
+    (editable?'<button data-action="edit" data-id="'+esc(row.id)+'" aria-label="'+esc(row.title)+'を編集">編集</button>':'')+'</div><strong class="number">'+(row.draft?'—':yen(row.amount))+'</strong></li>';
 }
 function showDialog(title,body,saveLabel='保存',extra='') {
   dialog.innerHTML = '<form id="dialog-form"><div class="dialog-head"><h2 id="dialog-title">'+title+'</h2><button type="button" data-dialog="close">閉じる</button></div><div class="dialog-body">'+body+
@@ -284,7 +305,7 @@ function error(message) {
 function editSheet(existing, carryFrom = null) {
   const sheet = existing || fresh(carryFrom ? carryFrom.title + 'の繰り越し' : '', carryFrom?.people.map(p=>p.name));
   if (carryFrom) sheet.people = carryFrom.people.map(p => ({...p}));
-  const lockedPeople = new Set(sheet.rows.flatMap(row => isAllocated(row.type)
+  const lockedPeople = new Set(sheet.rows.filter(row=>!row.draft).flatMap(row => isAllocated(row.type)
     ? sheet.people.filter(p=>allocationKeys(row.type).some(key=>row[key][p.id])).map(p=>p.id) : [row.from,row.to]));
   const form = showDialog(existing?'シート設定':carryFrom?'繰り越しシートを作る':'新規シート',
     '<label>シート名<input id="sheet-title" required maxlength="80" value="'+esc(sheet.title.slice(0,80))+'" placeholder="例　12月の精算"></label>'+
@@ -354,21 +375,25 @@ function editEntry(sheet,row) {
   const [actualKey, shareKey] = allocationKeys(type);
   const [actualLabel, shareLabel] = allocationLabels(type);
   const options = value => sheet.people.map(p => '<option value="'+esc(p.id)+'" '+(p.id === value ? 'selected' : '')+'>'+esc(p.name)+'</option>').join('');
-  const multiple = allocated && row && Object.values(row[actualKey]).filter(Boolean).length > 1;
+  const multiple = allocated && row?.[actualKey] && Object.values(row[actualKey]).filter(Boolean).length > 1;
   const moneyFields = (group, amounts) => '<div class="amounts">'+sheet.people.map(person =>
     '<label class="amount-row"><span class="wrap">'+esc(person.name)+'</span><input type="text" inputmode="numeric" maxlength="15" data-group="'+group+'" data-person="'+esc(person.id)+'" value="'+(amounts?.[person.id] ?? '')+'" aria-label="'+esc(person.name+'の'+(group==='paid'?actualLabel:shareLabel))+'" placeholder="0"></label>').join('')+'</div>';
   const form = showDialog(typeLabel[type]+(row?'を編集':'を追加'),
     '<div class="fields"><label>日付<input type="date" id="entry-date" value="'+esc(row?.date ?? (allocated ? preferredDate || today() : ''))+'"></label>'+
-    '<label>金額（円）<input type="text" id="entry-amount" inputmode="numeric" maxlength="15" required value="'+(row?.amount || '')+'" placeholder="例 3000"></label>'+
+    '<label>金額（円）<input type="text" id="entry-amount" inputmode="numeric" maxlength="15" value="'+(row?.amount || '')+'" placeholder="例 3000"></label>'+
+    (allocated ? '<details class="full ratio" id="ratio"><summary>比率で配分</summary><div class="ratio-body">'+sheet.people.map(p=>
+      '<label class="ratio-line"><span>'+esc(p.name)+'</span><input type="text" inputmode="decimal" maxlength="7" value="1" data-ratio aria-label="'+esc(p.name+'の比率')+'"><output>—</output></label>').join('')+
+      '<p class="muted" id="ratio-status"></p><div class="actions"><button type="button" id="apply-ratio">'+shareLabel+'に反映</button></div></div></details>' : '')+
     '<label class="full">タイトル<input id="entry-title" required maxlength="120" value="'+esc(row?.title ?? (type==='carry'?'前回からの繰り越し':type==='payment'?'送金':''))+'" placeholder="'+(income?'例　宝くじ当選金':'例　スーパー')+'"></label></div>'+
     (allocated
-      ? '<div class="fields"><label id="single-pay">'+(income?'受け取った人':'支払った人')+'<select id="payer">'+options(sheet.people.find(p=>row?.[actualKey][p.id])?.id)+'</select></label><label class="option"><input type="checkbox" id="multi" '+(multiple?'checked':'')+'>'+(income?'複数人が受け取った':'複数人で支払った')+'</label></div>'+
+      ? '<div class="fields"><label id="single-pay">'+(income?'受け取った人':'支払った人')+'<select id="payer">'+options(sheet.people.find(p=>row?.[actualKey]?.[p.id])?.id)+'</select></label><label class="option"><input type="checkbox" id="multi" '+(multiple?'checked':'')+'>'+(income?'複数人が受け取った':'複数人で支払った')+'</label></div>'+
         '<div id="multiple-pay"><div class="heading"><h3>'+(income?'各自が受け取った額':'各自が支払った額')+'</h3><button type="button" data-fill="paid">均等にする</button></div>'+moneyFields('paid',row?.[actualKey])+'<p class="muted" id="paid-status"></p></div>'+
         '<div><div class="heading"><h3>'+(income?'各自の取り分':'各自が負担する額')+'</h3><div class="actions"><button type="button" id="split-open">均等に分ける</button><button type="button" id="fill-rest">残りを入れる</button></div></div>'+
         '<div id="split-picker" hidden><p class="muted">'+(income?'取り分を配分する人を選択':'割り勘する人を選択')+'</p><div class="people">'+sheet.people.map(p=>'<label class="chip checks"><input type="checkbox" data-split="'+esc(p.id)+'" checked>'+esc(p.name)+'</label>').join('')+'</div><button type="button" data-fill="owed">適用</button></div>'+
         moneyFields('owed',row?.[shareKey])+'<p class="muted" id="owed-status" aria-live="polite"></p></div>'
       : '<div class="fields"><label>送る人<select id="from">'+options(row?.from || sheet.people[0].id)+'</select></label><label>受け取る人<select id="to">'+options(row?.to || sheet.people[1].id)+'</select></label></div><small>'+
-        (type==='carry'?'前回の残額を、これから送る向きで入力します。':'実際に送った向きで入力すると、精算額に反映します。')+'</small>'),
+        (type==='carry'?'前回の残額を、これから送る向きで入力します。':'実際に送った向きで入力すると、精算額に反映します。')+'</small>')+
+    (!row || row.draft ? '<small>日付とタイトルを入れて、金額を空欄のまま保存すると下書きになります。</small>' : ''),
     '保存',row?'<button class="danger" type="button" id="delete-entry">明細を削除</button>':'<span></span>');
   const readMoney = value => {
     const clean = value.normalize('NFKC').trim().replaceAll(',','');
@@ -377,8 +402,20 @@ function editEntry(sheet,row) {
   const amount = () => readMoney($('#entry-amount').value);
   const inputs = group => Array.from(form.querySelectorAll('[data-group="'+group+'"]'));
   const readAmounts = group => Object.fromEntries(inputs(group).map(input=>[input.dataset.person,readMoney(input.value)]));
+  const ratioInputs = Array.from(form.querySelectorAll('[data-ratio]'));
+  function ratioShares() {
+    return splitByRatio(amount(),ratioInputs.map(input=>{
+      const value = input.value.normalize('NFKC').trim();
+      return /^\d{1,3}(?:\.\d{1,3})?$/.test(value) ? Math.round(Number(value)*1000) : NaN;
+    }));
+  }
   function refreshAmounts() {
     if (!allocated) return;
+    const shares = ratioShares();
+    ratioInputs.forEach((input,i)=>{input.nextElementSibling.textContent=shares ? yen(shares[i]) : '—';});
+    $('#apply-ratio').disabled = !shares;
+    $('#ratio-status').textContent = !isMoney(amount()) || amount() < 1 ? '金額を入力すると配分が表示されます。' :
+      shares ? '' : '0〜999.999の比率を入力し、少なくとも1人の比率を0より大きくしてください。';
     $('#multiple-pay').hidden = !$('#multi').checked;
     $('#single-pay').hidden = $('#multi').checked;
     for (const group of ['paid','owed']) {
@@ -406,6 +443,14 @@ function editEntry(sheet,row) {
   }
   if (allocated) {
     form.oninput = refreshAmounts;
+    $('#apply-ratio').onclick = () => {
+      const shares = ratioShares();
+      if (!shares) return;
+      inputs('owed').forEach((input,i)=>{input.value=shares[i];});
+      $('#form-error').hidden=true;
+      refreshAmounts();
+      toast(shareLabel+'に反映しました');
+    };
     $('#split-open').onclick = () => {$('#split-picker').hidden = !$('#split-picker').hidden;};
     form.querySelectorAll('[data-fill]').forEach(button => button.onclick = () => fill(button.dataset.fill));
     $('#fill-rest').onclick = () => {
@@ -429,9 +474,14 @@ function editEntry(sheet,row) {
   form.onsubmit = event => {
     event.preventDefault();
     const n = amount(), title = $('#entry-title').value.trim(), date = $('#entry-date').value;
-    if (!title || !validDate(date) || !isMoney(n) || n === 0) {error('タイトル、日付、金額を確認してください。金額は1〜999,999,999円で入力できます。');return;}
-    const item = {id:row?.id || id(),type,title,date,amount:n};
-    if (allocated) {
+    const draft = (!row || row.draft) && !$('#entry-amount').value.trim();
+    if (!title || !validDate(date) || (draft && !date)) {error('日付とタイトルを確認してください。');return;}
+    if (!draft && (!isMoney(n) || n === 0)) {error('金額は1〜999,999,999円で入力してください。');return;}
+    const item = {id:row?.id || id(),type,title,date,amount:draft ? null : n};
+    if (draft) {
+      item.draft = true;
+      if (allocated) preferredDate = date;
+    } else if (allocated) {
       item[actualKey] = $('#multi').checked ? readAmounts('paid') : Object.fromEntries([[$('#payer').value,n]]);
       item[shareKey] = readAmounts('owed');
       for (const [amounts,label] of [[item[actualKey],actualLabel],[item[shareKey],shareLabel]]) {
@@ -447,7 +497,7 @@ function editEntry(sheet,row) {
       if (sheet.rows.length >= 2000) {error('1シートの明細は2,000件までです。');return;}
       sheet.rows.push(item);
     }
-    dialog.close();save();render();toast('明細を保存しました');
+    dialog.close();save();render();toast(draft?'下書きを保存しました':'明細を保存しました');
   };
 }
 
@@ -517,7 +567,7 @@ function printSheet(sheet) {
     (result.income ? '<h2>参加者別の収入内訳</h2><table><thead><tr><th>名前</th><th class="num">受取額</th><th class="num">取り分</th></tr></thead><tbody>'+
       result.people.map(p=>'<tr><td>'+esc(p.name)+'</td><td class="num">'+yen(p.received)+'</td><td class="num">'+yen(p.shares)+'</td></tr>').join('')+'</tbody></table>' : '');
   const details = Object.entries(typeLabel).map(([type,label]) => {
-    const rows=rowsFor(sheet,type).reverse();
+    const rows=rowsFor(sheet,type,false).reverse();
     if (!rows.length) return '';
     return '<h2>'+label+'明細</h2><table><thead><tr><th>日付</th><th>タイトル</th><th class="num">金額</th>'+
       (isAllocated(type)?allocationLabels(type).map(label=>'<th>'+label+'</th>').join(''):'<th>送金方向</th>')+'</tr></thead><tbody>'+
@@ -662,13 +712,13 @@ async function makePdf(sheet) {
     result.people.map(p=>[p.name,yen(p.received),yen(p.shares)]));
   for (const type of ['expense','income']) {
     const columns = allocationLabels(type).map(label=>[label,.25]);
-    const rows = rowsFor(sheet,type).reverse().map(row=>[row.date || '—',row.title,yen(row.amount),
+    const rows = rowsFor(sheet,type,false).reverse().map(row=>[row.date || '—',row.title,yen(row.amount),
       ...allocationKeys(type).map(key=>mapLabel(sheet,row[key],'\n'))]);
     await table(typeLabel[type]+'明細',[['日付',.15],['タイトル',.20],['金額',.15],...columns],rows);
   }
   for (const type of ['carry','payment']) {
     await table(typeLabel[type]+'明細',[['日付',.15],['タイトル',.30],['送金方向',.35],['金額',.20]],
-      rowsFor(sheet,type).reverse().map(row=>[row.date || '—',row.title,direction(sheet,row),yen(row.amount)]));
+      rowsFor(sheet,type,false).reverse().map(row=>[row.date || '—',row.title,direction(sheet,row),yen(row.amount)]));
   }
   await addPage();
   return pdfFromImages(images);
