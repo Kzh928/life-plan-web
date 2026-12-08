@@ -11,7 +11,7 @@ const examDefaults = { a: "2027-02-13", b: "2027-03-13" };
 const examWindows = { a: ["2027-02-06", "2027-02-19"], b: ["2027-03-03", "2027-03-15"] };
 const byCase = new Map(cases.map(item => [item.id, item]));
 const byUnit = new Map(course.map(unit => [unit.id, unit]));
-const unitQuestions = Object.groupBy(bank, item => item.unit);
+const unitQuestions = Object.groupBy(bank.filter(item => !item.applied), item => item.unit);
 
 let storageAvailable = true;
 let data = {
@@ -87,11 +87,12 @@ function recordAttempt(id, correct) {
   data.attempts.push({ id, correct, day: day(), at: Date.now(), due: correct ? null : day(1) });
 }
 
-function startTraining(unitId, dueOnly = false) {
-  const ids = unitId ? unitQuestions[unitId].map(item => item.id) : dueOnly ? dueQuestions(day())
+function startTraining(unitId, dueOnly = false, applied = false) {
+  const ids = applied ? bank.filter(item => item.applied).map(item => item.id)
+    : unitId ? unitQuestions[unitId].map(item => item.id) : dueOnly ? dueQuestions(day())
     : Array.from(latestAttempts().values()).filter(item => !item.correct && byId.has(item.id)).map(item => item.id);
   if (!ids.length) return;
-  data.training = { unitId, ids, cursor: 0, selected: null, checked: false, answers: {}, choices: shuffledOptions(ids) };
+  data.training = { unitId, applied, ids, cursor: 0, selected: null, checked: false, answers: {}, choices: shuffledOptions(ids) };
   save();
   navigate("quiz");
 }
@@ -107,10 +108,12 @@ function finishTraining() {
     const prior = data.lessons[session.unitId]?.best ?? 0;
     data.lessons[session.unitId] = { best: Math.max(score, prior), last: score, total: session.ids.length };
   }
-  const questions = session.ids.filter(id => !session.answers[id]).map(id => ({ question: byId.get(id) }));
+  const questions = session.ids.filter(id => !session.answers[id]).map(id => ({
+    question: byId.get(id), options: session.choices[id], answer: session.picks?.[id]
+  }));
   data.training = null;
   save();
-  result = { kind: "training", title: session.unitId ? byUnit.get(session.unitId).title : "復習の結果", unitId: session.unitId, score, total: session.ids.length, questions };
+  result = { kind: "training", title: session.unitId ? byUnit.get(session.unitId).title : session.applied ? "科目A 応用演習の結果" : "復習の結果", unitId: session.unitId, applied: session.applied, score, total: session.ids.length, questions };
   render();
 }
 
@@ -150,7 +153,7 @@ function finishExam() {
   const questions = run.ids.map(id => {
     const question = byId.get(id);
     const answer = run.answers[id];
-    return { question, answer, correct: answer === question.correct };
+    return { question, answer, options: run.choices[id], correct: answer === question.correct };
   });
   for (const item of questions) recordAttempt(item.question.id, item.correct);
   const score = questions.filter(item => item.correct).length;
@@ -183,10 +186,12 @@ async function copyQuestion(button) {
   const question = byId.get(Number(button.dataset.copy));
   const form = button.closest("form");
   const memo = form.elements.memo.value.trim();
-  const prompt = `応用情報技術者の勉強中です。初学者向けの具体例と、各選択肢の理由付きで解説してください。\n\n問題：${question.prompt}\n選択肢：${question.choices.join("／")}\n正解：${question.correct}${memo ? "\n疑問：" + memo : ""}`;
+  const { options, answer } = displayedQuestion(question);
+  const optionText = options.map((option, index) => `${letters[index]}　${option}`).join("\n");
+  const prompt = `応用情報技術者の勉強中です。初学者向けの具体例と、各選択肢の理由付きで解説してください。\n\n問題：${question.prompt}\n選択肢：\n${optionText}\n正解：${question.correct}${answer ? "\n自分が選んだ答え：" + answer : ""}${memo ? "\n疑問：" + memo : ""}`;
   try {
     await navigator.clipboard.writeText(prompt);
-    showNotice("質問文をコピーしました。");
+    showNotice("質問文をコピーしました。使いたいチャットに貼り付けられます。");
   } catch {
     let copy = form.querySelector(".manual-copy");
     if (!copy) {
@@ -211,7 +216,7 @@ document.addEventListener("click", async event => {
   if (action.unit) return navigate("unit", action.unit);
   if (action.case) return navigate("case", Number(action.case));
   if (action.copy) return copyQuestion(button);
-  if (action.train !== undefined) return startTraining(action.train || null, action.due === "yes");
+  if (action.train !== undefined) return startTraining(action.train || null, action.due === "yes", action.applied === "yes");
   if (action.resumeTraining !== undefined) return navigate("quiz");
   if (action.startExam) return startExam(action.startExam, Number(action.round ?? 0));
   if (action.resumeExam !== undefined) return navigate("exam");
@@ -226,6 +231,7 @@ document.addEventListener("click", async event => {
       const id = session.ids[session.cursor];
       const correct = session.choices[id][session.selected] === byId.get(id).correct;
       session.answers[id] = correct;
+      (session.picks ??= {})[id] = session.choices[id][session.selected];
       session.checked = true;
       recordAttempt(id, correct);
     } else if (action.next !== undefined && session.checked) {
@@ -314,6 +320,36 @@ document.addEventListener("submit", event => {
   showNotice(persisted ? "保存しました。" : "学習記録を保存できませんでした。");
 });
 
+// Keep answered items in active sessions as shown when they were answered.
+function refreshPendingChoices() {
+  const session = data.training;
+  const run = data.mock?.kind === "a" ? data.mock : null;
+  let changed = false;
+  for (const work of [session, run]) {
+    if (!work) continue;
+    for (const id of work.ids) {
+      if (Object.hasOwn(work.answers, id)) continue;
+      const latest = byId.get(id).choices;
+      const prior = work.choices[id];
+      if (prior.every(option => latest.includes(option))) continue;
+      work.choices[id] = shuffle(latest);
+      if (work === session && work.ids[work.cursor] === id) work.selected = null;
+      changed = true;
+    }
+  }
+  if (changed) save();
+}
+
+function displayedQuestion(question) {
+  const work = data.training;
+  if (page === "quiz" && work?.ids[work.cursor] === question.id) {
+    const options = work.choices[question.id];
+    return { options, answer: options[work.selected] };
+  }
+  return result?.questions?.find(item => item.question.id === question.id) ?? { options: question.choices };
+}
+
+refreshPendingChoices();
 let renderedDay = day();
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
