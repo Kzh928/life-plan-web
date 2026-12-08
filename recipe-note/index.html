@@ -4,7 +4,9 @@
 #print-host{display:none}
 .print-preview{overflow:hidden;background:#e9ece6;border:1px solid #d5dbd1;border-radius:8px;margin-top:12px}
 .print-sheet{box-sizing:border-box;width:186mm;padding:0;margin:0;font:10.5pt/1.36 system-ui,sans-serif;color:#18221d;background:#fff;overflow-wrap:anywhere}
-.print-sheet header{display:flex;gap:5mm;justify-content:space-between;align-items:flex-start;border-bottom:1px solid #37473d;padding-bottom:3mm}
+.print-sheet header{display:flex;gap:5mm;align-items:flex-start;border-bottom:1px solid #37473d;padding-bottom:3mm}
+.print-sheet .sheet-photo{flex:0 0 36mm;min-width:0}
+.print-sheet .sheet-title{min-width:0;flex:1}
 .print-sheet h1{font:700 20pt/1.2 system-ui,sans-serif;margin:0 0 1mm;letter-spacing:0}
 .print-sheet h2{font:700 11pt system-ui,sans-serif;margin:0 0 1mm;border-bottom:1px solid #aeb7ad;padding-bottom:1mm}
 .print-sheet p{margin:0 0 1mm;white-space:pre-wrap}
@@ -322,17 +324,19 @@ function updatePrintEditor(){
 }
 function printSheet(recipe,v,e,photo,dense){
  const para=(label,value)=>value?.trim()?'<p><strong>'+label+'</strong><br>'+esc(value)+'</p>':'';
+ const withoutUrl=value=>String(value??'').replace(/https?:\/\/[^\s、。，．）】」]+/gi,'').trim();
+ const caption=withoutUrl(recipe.photoNote);
  const img=photo&&/^(data:image\/(?:jpeg|png|webp|gif);base64,|https?:\/\/)/i.test(recipe.photo||'')
-  ?'<div><img src="'+esc(recipe.photo)+'" alt=""><small>'+esc(recipe.photoNote||'')+'</small></div>':'';
+  ?'<div class="sheet-photo"><img src="'+esc(recipe.photo)+'" alt="">'+(caption?'<small>'+esc(caption)+'</small>':'')+'</div>':'';
  const timing=total(v)>0?' ／ 約'+total(v)+'分':'';
- const source=safeURL(v.source||recipe.source);
- return '<article class="print-sheet'+(dense?' dense':'')+'"><header><div><h1>'+esc(recipe.title)+'</h1><p>'+
-  esc(v.scope==='home'?'わが家用':'一般用')+' ／ '+esc(v.name)+' · '+esc(v.amount)+esc(v.unit)+timing+'</p></div>'+img+
+ const sourceName=withoutUrl(v.sourceName||recipe.sourceName);
+ return '<article class="print-sheet'+(dense?' dense':'')+'"><header>'+img+'<div class="sheet-title"><h1>'+esc(recipe.title)+'</h1><p>'+
+  esc(v.scope==='home'?'わが家用':'一般用')+' ／ '+esc(v.name)+' · '+esc(v.amount)+esc(v.unit)+timing+'</p></div>'+
   '</header><div class="sheet-body"><div><h2>材料</h2>'+
   (v.ingredients.length?'<ul>'+v.ingredients.map(i=>'<li>'+esc([i.name,ingredientAmount(i),i.group?'（'+i.group+'）':''].filter(Boolean).join(' '))+'</li>').join('')+'</ul>':'<p>未記入</p>')+
   para('道具',e.equipment)+'</div><div><h2>作り方</h2>'+para('下準備',e.prep)+
   (e.steps.some(x=>x.trim())?'<ol>'+e.steps.map((step,i)=>step.trim()?'<li><p>'+esc(step.trim())+(v.steps[i].minutes>0?'（'+esc(v.steps[i].minutes)+'分）':'')+'</p></li>':'').join('')+'</ol>':'<p>未記入</p>')+para('完成の目安',e.done)+'</div></div>'+
-  (source||v.sourceName||recipe.sourceName?'<p class="sheet-foot"><small>出典：'+esc([v.sourceName||recipe.sourceName,source].filter(Boolean).join(' ／ '))+'</small></p>':'')+'</article>';
+  (sourceName?'<p class="sheet-foot"><small>出典：'+esc(sourceName)+'</small></p>':'')+'</article>';
 }
 function updatePrintPreview(){
  const v=printVariant(), preview=$('#print-preview');
