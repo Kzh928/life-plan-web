@@ -77,8 +77,9 @@ function noteForm(question, label) {
     <label for="memo-${question.id}">どこが分からなかった？</label>
     <textarea id="memo-${question.id}" name="memo" maxlength="3000" placeholder="例：どうしてこの選択肢は違う？">${escapeText(data.notes[question.id]?.text)}</textarea>
     <div class="row"><button type="submit">メモを保存</button>
-    <button type="button" data-copy="${question.id}">質問文をコピー</button>
+    <button type="button" data-copy="${question.id}">問題と疑問をコピー</button>
     <a class="button" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPTを開く</a></div>
+    <p class="meta">質問文は使いたいAIチャットにも貼り付けられます。メモはこのブラウザに保存します。</p>
     </form></details>`;
 }
 

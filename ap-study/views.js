@@ -32,7 +32,7 @@ function renderHome() {
     <p class="date">次にやること</p>
     <h1>${focusB ? written?.title ?? "本番形式で確認" : lesson.title}</h1>
     <p>${text}</p>
-    <div class="hero-action">${data.training ? '<button class="primary wide" data-resume-training>確認問題の続きから</button>' : recommended}</div>
+    <div class="hero-action">${data.training ? '<button class="primary wide" data-resume-training>中断した演習の続きから</button>' : recommended}</div>
     </section>
     <div class="dashboard">
       <section class="panel"><div class="row between"><h2>科目Aの基礎</h2><strong>${doneA}/${course.length}単元</strong></div>
@@ -46,9 +46,9 @@ function renderHome() {
     <section class="panel"><h2>本番までの道筋</h2>
       <ol class="roadmap">
       <li><b>基礎を固める</b><span>科目Aを単元順に進めつつ、科目Bは短い記述の例から。</span></li>
-      <li><b>科目Aの受験前</b><span>80問で通し練習。初見のIPA過去問で8割以上を3回が目標。</span></li>
+      <li><b>科目Aの受験前</b><span>応用演習で計算・条件判断を練習し、80問で通し練習。初見のIPA過去問で8割以上を3回が目標。</span></li>
       <li><b>科目Bの受験前</b><span>必須1題＋選択4題を時間内に。初見のIPA過去問で自己採点75点以上を3回が目標。</span></li></ol>
-      <div class="row"><button data-page="mock">模試と過去問の記録</button><button data-page="notes">質問メモ</button></div>
+      <div class="row"><button data-page="course">科目Aの応用演習</button><button data-page="mock">模試と過去問の記録</button><button data-page="notes">質問メモ</button></div>
     </section>
     <section class="panel"><h2>受験予定</h2><p>申込開始 <strong>1月27日（水）</strong></p>
       <p>科目A <strong>${dateStatus(data.dates.a)}</strong><br>科目B <strong>${dateStatus(data.dates.b)}</strong></p>
@@ -61,9 +61,16 @@ function renderHome() {
 }
 
 function renderCourse() {
+  const applied = bank.filter(question => question.applied);
+  const latest = latestAttempts();
+  const correct = applied.filter(question => latest.get(question.id)?.correct).length;
   return `<h1>科目Aの学習</h1>
     <p class="muted">16単元。解説と具体例を読み、確認問題で理解を確かめます。</p>
     ${data.training?.unitId ? '<section class="panel"><button class="primary" data-resume-training>中断した確認問題を再開</button></section>' : ""}
+    <section class="panel"><div class="row between"><h2>応用演習</h2><span class="meta">直近の正解 ${correct}/${applied.length}問</span></div>
+      <p>短い事例から、計算や条件の違いを見て判断する練習。</p>
+      ${data.training?.applied ? '<button class="primary" data-resume-training>応用演習を再開</button>' : '<button class="primary" data-train="" data-applied="yes">応用問題を解く</button>'}
+      <p class="meta">本番の得点目安は「模試」の初見IPA過去問で確かめます。</p></section>
     <div class="listing">${course.map(unit => {
       const status = data.lessons[unit.id];
       return `<button class="list-item" data-unit="${unit.id}"><span><span class="meta">${areas[unit.area]}</span><strong>${unit.title}</strong></span>
@@ -92,17 +99,33 @@ function choicesHtml(options, selected, correct = null) {
   }).join("")}</div>`;
 }
 
+function choiceExplanation(question, options, answer) {
+  const sameOptions = options.every(option => Object.hasOwn(question.choiceReasons, option));
+  const ordered = sameOptions ? options : question.choices;
+  return `<section class="choice-explanations" aria-label="選択肢ごとの解説">
+    <h3>選択肢ごとの解説</h3>
+    ${sameOptions ? "" : '<p class="meta">更新後の選択肢と解説を表示しています。</p>'}
+    <ul>${ordered.map((option, index) => `<li class="${option === question.correct ? "correct-reason" : ""}">
+      <b>${sameOptions ? letters[index] + "　" : ""}${escapeText(option)}</b>
+      <div class="meta">${option === question.correct ? "正解" : "不正解"}${option === answer ? " ・ あなたの回答" : ""}</div>
+      <p>${escapeText(question.choiceReasons[option])}</p>
+    </li>`).join("")}</ul></section>`;
+}
+
 function renderQuiz() {
   const work = data.training;
   const id = work.ids[work.cursor];
   const question = byId.get(id);
-  const parent = work.unitId ? `data-unit="${work.unitId}"` : 'data-page="review"';
+  const parent = work.unitId ? `data-unit="${work.unitId}"` : `data-page="${work.applied ? "course" : "review"}"`;
+  const options = work.choices[id];
+  const label = work.unitId ? byUnit.get(work.unitId).title : work.applied ? "科目A 応用演習" : "復習";
   return `<button ${parent}>いったん戻る</button><article class="panel">
-    <p class="meta">${work.unitId ? byUnit.get(work.unitId).title : "復習"} ・ ${work.cursor + 1}/${work.ids.length}問</p>
+    <p class="meta">${label} ・ ${work.cursor + 1}/${work.ids.length}問</p>
     <h1 class="quiz-title">${question.prompt}</h1>
     ${choicesHtml(work.choices[id], work.selected, work.checked ? question.correct : null)}
     ${work.checked ? `<div class="answer"><h2>${work.answers[id] ? "正解" : "不正解"} ・ ${question.correct}</h2>
-    <p>${question.explanation}</p>${work.answers[id] ? "" : '<p class="meta">翌日の復習に追加しました。</p>'}</div>
+    ${work.answers[id] ? "" : '<p class="meta">翌日の復習に追加しました。</p>'}</div>
+    ${choiceExplanation(question, options, options[work.selected])}
     <button class="primary wide" data-next>${work.cursor + 1 === work.ids.length ? "結果を見る" : "次の問題"}</button>
     ${noteForm(question, "質問する・メモを残す")}` : `<button class="primary wide" data-check ${work.selected === null ? "disabled" : ""}>答え合わせ</button>`}</article>`;
 }
@@ -148,7 +171,7 @@ function renderReview(due) {
   return `<h1>復習</h1>
     <section class="panel"><h2>復習待ち ${due.length}問</h2><p class="muted">間違えた4択は翌日から出題。正解すると復習待ちから外れます。</p>
     <div class="row"><button class="primary" data-train="" data-due="yes" ${due.length ? "" : "disabled"}>翌日分を復習</button>
-    <button data-train="" ${wrong ? "" : "disabled"}>誤答を今すぐ解き直す</button></div>${data.training && !data.training.unitId ? '<button data-resume-training>中断した復習を再開</button>' : ""}</section>
+    <button data-train="" ${wrong ? "" : "disabled"}>誤答を今すぐ解き直す</button></div>${data.training && !data.training.unitId && !data.training.applied ? '<button data-resume-training>中断した復習を再開</button>' : ""}</section>
     <section class="panel"><h2>学習記録</h2><p>累計 ${data.attempts.length}回答 ／ 連続 ${streak(day())}日</p>
     <button data-page="notes">質問メモを開く</button></section>`;
 }
@@ -215,10 +238,10 @@ function renderResult(item) {
     ${unit ? `<p>${mastered(unit) ? "この単元の習得目安に到達しました。" : "解説を見直し、この単元の確認問題に再挑戦しましょう。"}</p>` : ""}
     ${item.kind === "b" ? '<p>オリジナル問題の自己採点です。仕上がりは公式過去問でも確認しましょう。</p>' : ""}
     </section><section class="panel row">
-    ${item.kind === "training" ? unit ? `<button data-unit="${unit.id}">単元を見直す</button>${mastered(unit) && next ? `<button class="primary" data-unit="${next.id}">次に学ぶ単元</button>` : ""}` : '<button data-page="review">復習に戻る</button>'
+    ${item.kind === "training" ? unit ? `<button data-unit="${unit.id}">単元を見直す</button>${mastered(unit) && next ? `<button class="primary" data-unit="${next.id}">次に学ぶ単元</button>` : ""}` : item.applied ? '<button data-page="course">科目Aに戻る</button>' : '<button data-page="review">復習に戻る</button>'
       : '<button data-page="mock">模試メニューに戻る</button>'}
     <button data-page="home">ホームへ</button></section>
-    ${item.questions?.length ? `<section class="panel"><h2>間違えた問題の見直し</h2>${item.questions.map(({ question, answer }) => `<details>
-      <summary>${question.prompt}</summary>${answer ? `<p>選んだ答え　${answer}</p>` : ""}
-      <div class="answer"><b>正解　${question.correct}</b><p>${question.explanation}</p></div>${noteForm(question, "質問メモを残す")}</details>`).join("")}</section>` : ""}`;
+    ${item.questions?.length ? `<section class="panel"><h2>間違えた問題の見直し</h2>${item.questions.map(({ question, answer, options }) => `<details>
+      <summary>${question.prompt}</summary>${answer ? `<p>選んだ答え　${escapeText(answer)}</p>` : ""}
+      ${choiceExplanation(question, options, answer)}${noteForm(question, "質問メモを残す")}</details>`).join("")}</section>` : ""}`;
 }

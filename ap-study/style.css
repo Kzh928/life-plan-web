@@ -107,3 +107,9 @@ button:disabled:not(.choice) { opacity: .55; }
   .dashboard .row { gap: 3px; }
   .form-grid .checkbox { grid-column: 1 / -1; }
 }
+
+.choice-explanations { margin-block: 15px; }
+.choice-explanations ul { list-style: none; padding: 0; display: grid; gap: 8px; margin: 9px 0 0; }
+.choice-explanations li { padding: 11px 13px; border: 1px solid var(--line); border-radius: 8px; overflow-wrap: anywhere; }
+.choice-explanations .correct-reason { border-color: var(--teal); background: var(--mint); }
+.choice-explanations li p { margin-top: 6px; }
