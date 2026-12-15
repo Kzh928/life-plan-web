@@ -1,0 +1,218 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>頭痛チェッカー</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:18px 14px 50px;max-width:640px;background:#f4f5fa;color:#202544;font:15px system-ui;font-variant-numeric:tabular-nums}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:6px}
+h1,h2{font-size:18px;margin:0}h1:before{content:'∿';display:inline-block;background:#5143be;color:white;border-radius:11px;width:33px;text-align:center;font: bold 28px/33px system-ui;margin-right:9px;vertical-align:middle}
+section,dialog{border:none;background:white;margin:16px auto;padding:18px;border-radius:21px;box-shadow:0 3px 14px #25265a08}
+button,select,input{font:inherit;border:0;background:#efeffb;color:#4638a3;border-radius:12px;padding:11px;min-width:0;touch-action:manipulation}
+button{cursor:pointer;font-weight:650}button:active{transform:scale(.95)}small,footer{font-size:12px;color:#656985}
+#levels{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin:13px 0 6px}
+#levels button{font-size:23px;height:59px;padding:0}
+#clock{color:#5143be;font-size:19px}
+.actions{display:flex;gap:8px;margin-top:12px}.actions button{flex:1;font-size:14px;padding:14px 4px}
+.primary{background:#5041bb;color:white}#status{font-size:13px;margin-top:12px;color:#5041bb}
+#chart{width:100%;height:180px}#stats{margin:14px 0 0;font-size:14px}
+#list button{display:flex;align-items:center;text-align:left;width:100%;background:white;color:inherit;border-radius:0;border-top:1px solid #eeeef6;gap:12px;padding:14px 0;overflow-wrap:anywhere}
+#list span{flex:1}#list b{background:#f0eefe;padding:8px;border-radius:10px;color:#5041bb}
+dialog{margin:auto;width:min(92%,400px);color:inherit}dialog::backdrop{background:#19193e70}
+label{display:block;margin:14px 0 5px}form input,form select{width:100%;font-size:16px;color:inherit;background:#f4f5fa}#remove{color:#b22;background:none}#scope,header button{font-size:13px}#day{max-width:65%}
+</style>
+<header><h1>頭痛チェッカー</h1><button id="csv">全件CSV ↓</button></header>
+<section>
+<div class="row"><h2>今の痛みは？</h2><strong id="clock"></strong></div>
+<div id="levels"></div><div class="row"><small>1　軽い</small><small>最も強い　10</small></div>
+<div class="actions"><button id="A" style="color:#047369;background:#dcf6ee">薬A　定期<br>食事の前後</button><button id="B" style="color:#994608;background:#ffeece">薬B　頓服<br>痛いとき</button></div>
+<div class="actions"><button id="past" class="primary">＋　日時を指定して追加</button></div>
+<div id="status" role="status">数字をタップするとその時刻で保存します</div></section>
+<section><div class="row"><h2>痛みの推移</h2><select id="scope" aria-label="期間"><option>今日</option><option>直近1時間</option><option>7日間</option><option>日付指定</option><option>全期間</option></select></div>
+<div id="custom" hidden><input type="date" id="day" aria-label="表示日"></div>
+<div id="stats"></div><canvas id="chart" aria-label="痛みの強さと服薬時刻。詳細は下の履歴"></canvas>
+<small style="color:#5345bd">● 痛みの強さ　</small><small style="color:#008579">┊ 薬A　</small><small style="color:#b45309">┊ 薬B</small>
+</section>
+<section><div class="row"><h2>履歴</h2><small>タップで編集</small></div><p id="list"></p></section>
+<footer><button id="importBtn">CSVを取り込む</button><input type="file" hidden id="file" accept=".csv,text/csv"><p>旧版の服薬は「服薬（未分類）」として取り込み、履歴から薬A・Bに変更できます。</p>日本時間 ・ このブラウザに保存<br>サイトデータの消去で記録も消えます。全件CSVで控えを保存できます。</footer>
+<dialog id="modal"><form id="entry"><div class="row"><h2 id="title"></h2><button type="button" id="cancel">閉じる</button></div>
+<label for="kind">記録内容</label><select id="kind"><option value="A">薬A（定期）</option><option value="B">薬B（頓服）</option></select>
+<label for="date">日付</label><input type="date" required id="date">
+<label>時刻（時・分・秒）</label><div class="row" id="time"></div>
+<label for="note">薬の名前・量 / メモ（任意）</label><input id="note" maxlength="200">
+<div class="actions"><button type="button" id="remove">削除</button><button class="primary">保存</button></div></form></dialog>
+<script>
+const el=id=>document.getElementById(id)
+const stamp=(ms=Date.now())=>new Date(ms+32400000).toISOString().slice(0,19).replace('T',' ')
+const key='painLog.v1'
+const colors=['#dceafc','#caddff','#bdbdfb','#a196ee','#7563cd','#6846b7','#9b468f','#b63e76','#c53759','#aa233c']
+let data=[],editing=null
+function read(){
+ try{data=JSON.parse(localStorage.getItem(key)||'[]');return true}
+ catch{el('status').textContent='保存領域を読み込めません。ブラウザの設定を確認してください';return false}
+}
+function describe(item){return ({A:'薬A',B:'薬B',med:'服薬（未分類）'})[item.kind]||'痛み '+item.kind}
+function save(kind,at=stamp(),note='',id=null,remove=false){
+ if(!read())return
+ const next=data.filter(item=>item.id!==id)
+ if(!remove)next.push({id:id||crypto.randomUUID(),kind,at,note})
+ next.sort((a,b)=>a.at.localeCompare(b.at))
+ try{localStorage.setItem(key,JSON.stringify(next))}
+ catch{return alert('保存できませんでした。ブラウザの空き容量をご確認ください')}
+ data=next
+ el('modal').close()
+ el('status').textContent=remove?'削除しました':at.slice(5)+'　'+describe({kind})+' を保存'
+ render()
+}
+for(let i=1;i<=10;i++){
+ el('kind').add(new Option('痛み '+i,String(i)))
+ const button=document.createElement('button')
+ button.textContent=i
+ button.style.background=colors[i-1]
+ if(i>=5)button.style.color='white'
+ el('levels').append(button)
+ button.onclick=()=>save(String(i))
+}
+for(const drug of ['A','B'])el(drug).onclick=()=>save(drug)
+const fields=['時','分','秒'].map((label,i)=>{
+ const select=document.createElement('select')
+ select.setAttribute('aria-label',label)
+ for(let n=0;n<(i?60:24);n++){
+ const value=String(n).padStart(2,'0')
+ select.add(new Option(value+label,value))
+ }
+ el('time').append(select)
+ return select
+})
+function openForm(item){
+ editing=item.id||null
+ el('title').textContent=editing?'記録を編集':item.kind==='med'?'服薬を記録':'日時を指定して追加'
+ el('remove').hidden=!editing
+ el('date').value=item.at.slice(0,10)
+ fields.forEach((field,i)=>field.value=item.at.substr(11+i*3,2))
+ el('kind').querySelector('.legacy')?.remove()
+ if(['med','0'].includes(item.kind)){
+ const old=new Option(describe(item),item.kind)
+ old.className='legacy'
+ el('kind').add(old)
+ }
+ el('kind').value=item.kind
+ el('note').value=item.note||''
+ el('modal').showModal()
+}
+
+el('past').onclick=()=>openForm({kind:'1',at:stamp()})
+el('cancel').onclick=()=>el('modal').close()
+el('remove').onclick=()=>{if(confirm('この記録を削除しますか？'))save('',null,'',editing,true)}
+el('entry').onsubmit=e=>{
+ e.preventDefault()
+ const at=el('date').value+' '+fields.map(field=>field.value).join(':')
+ if(at>stamp())return alert('現在までの日時を指定してください')
+ save(el('kind').value,at,el('note').value,editing)
+}
+const ms=item=>Date.parse(item.at.replace(' ','T')+'+09:00')
+const drugColor=kind=>({A:'#008579',B:'#b45309',med:'#666'})[kind]
+const hour=3600000
+function render(){
+ const mode=el('scope').selectedIndex
+ el('custom').hidden=mode!==3
+ const now=Date.now()
+ const date=mode===3&&el('day').value||stamp().slice(0,10)
+ let start=Date.parse(date+'T00:00:00+09:00'),end=start+24*hour
+ if(mode===1){start=now-hour;end=now+1}
+ if(mode===2)start-=144*hour
+ if(mode===4&&data.length)start=Date.parse(data[0].at.slice(0,10)+'T00:00:00+09:00')
+ const rows=data.filter(item=>ms(item)>=start&&ms(item)<end)
+ const pain=rows.filter(item=>Number.isFinite(+item.kind))
+ const peak=pain.reduce((max,item)=>Math.max(max,+item.kind),0)
+ el('stats').textContent='痛みあり '+pain.filter(item=>+item.kind).length+'件　 最大 '+(pain.length?peak:'–')+'　 服薬 '+(rows.length-pain.length)+'回'
+ const canvas=el('chart'),w=canvas.clientWidth
+ canvas.width=w*2;canvas.height=360
+ const ctx=canvas.getContext('2d')
+ ctx.scale(2,2)
+ ctx.font='11px system-ui';ctx.fillStyle='#656985'
+ const y=n=>146-n*13
+ const x=item=>27+(ms(item)-start)/(end-start)*(w-49)
+ for(let i=0;i<=10;i+=2){
+ ctx.fillText(i,1,y(i)+4)
+ ctx.fillStyle='#e6e7ef';ctx.fillRect(22,y(i),w-38,1);ctx.fillStyle='#656985'
+ }
+ ctx.textAlign='center'
+ for(let i=0;i<=4;i++){
+ const tick=stamp(start+(end-start)*i/4)
+ ctx.fillText(end-start>24*hour?tick.slice(5,10):i===4&&mode!==1?'24:00':tick.slice(11,16),27+i*(w-49)/4,168)
+ }
+ ctx.fillStyle='#008579'
+ for(const item of rows)if(!Number.isFinite(+item.kind)){
+ ctx.fillStyle=drugColor(item.kind)
+ for(let j=item.kind==='B'?16:10;j<150;j+=12)ctx.fillRect(x(item),j,2,5)
+ }
+ ctx.fillStyle='#5644c8'
+ for(const item of pain){
+ ctx.beginPath();ctx.arc(x(item),y(+item.kind),4,0,Math.PI*2);ctx.fill()
+ }
+ if(!rows.length)ctx.fillText('この期間の記録はありません',w/2,74)
+ const list=el('list')
+ list.replaceChildren()
+ let last=null
+ for(const item of rows){
+ const button=document.createElement('button'),info=document.createElement('span'),tag=document.createElement('b')
+ info.textContent=item.at.slice(5)+(item.note?'　'+item.note:'')
+ tag.textContent=describe(item)
+ if(+item.kind>0){
+ if(last){
+ const seconds=(ms(item)-ms(last))/1000
+ const gap=document.createElement('small')
+ gap.textContent='前の痛みから '+Math.floor(seconds/3600)+'時間'+Math.floor(seconds%3600/60)+'分'+seconds%60+'秒'
+ info.append(document.createElement('br'),gap)
+ }
+ last=item
+ }
+ if(!Number.isFinite(+item.kind))tag.style.color=drugColor(item.kind)
+ button.append(info,tag,'›');button.onclick=()=>openForm(item);list.prepend(button)
+ }
+ if(!rows.length)list.textContent='記録はまだありません'
+}
+el('importBtn').onclick=()=>el('file').click()
+el('file').onchange=async event=>{
+ const file=event.target.files[0]
+ if(!file)return
+ event.target.value=''
+ try{
+ const lines=(await file.text()).trim().split(/\r?\n/)
+ if(!lines.shift().startsWith('日時（日本時間）,内容,メモ'))throw Error()
+ if(!read())return
+ const next=data.slice()
+ const counts=new Map()
+ for(const line of lines){
+ const parts=line.match(/^"(.*?)","([^"]*)","((?:""|[^"])*)"$/)
+ if(!parts)throw Error()
+ const at=parts[1]
+ const kind=({'薬A':'A','薬B':'B','服薬':'med','服薬（未分類）':'med'})[parts[2]]||parts[2].replace(/^痛み /,'')
+ if(!/^(med|A|B|10|[0-9])$/.test(kind)||stamp(ms({at}))!==at)throw Error()
+ const note=parts[3].replaceAll('""','"')
+ const signature=JSON.stringify([at,kind,note])
+ const count=(counts.get(signature)||0)+1
+ counts.set(signature,count)
+ if(data.filter(it=>it.at===at&&it.kind===kind&&it.note===note).length<count)
+ next.push({at,kind,note,id:crypto.randomUUID()})
+ }
+ const added=next.length-data.length
+ next.sort((a,b)=>a.at.localeCompare(b.at))
+ localStorage.setItem(key,JSON.stringify(next))
+ data=next
+ el('scope').selectedIndex=4
+ render()
+ alert(added+'件を追加しました')
+ }catch{alert('取り込めませんでした。全件CSVと保存容量をご確認ください')}
+}
+el('csv').onclick=()=>{
+ const lines=data.map(item=>[item.at,describe(item),/^[=+@-]/.test(item.note)?"'"+item.note:item.note].map(value=>'"'+value.replaceAll('"','""')+'"').join(','))
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(new Blob(['\ufeff日時（日本時間）,内容,メモ\r\n'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}))
+ link.download='headache-'+stamp().slice(0,10)+'.csv';link.click()
+ setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+}
+el('day').value=stamp().slice(0,10)
+el('day').onchange=el('scope').onchange=window.onresize=render
+window.onstorage=()=>{if(read())render()}
+function tick(){el('clock').textContent=stamp().slice(11)}
+tick();setInterval(tick,1000);setInterval(render,60000)
+read();render()
+</script></html>
