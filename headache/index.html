@@ -16,18 +16,19 @@ button{cursor:pointer;font-weight:650}button:active{transform:scale(.95)}small,f
 #list span{flex:1}#list b{background:#f0eefe;padding:8px;border-radius:10px;color:#5041bb}
 dialog{margin:auto;width:min(92%,400px);color:inherit}dialog::backdrop{background:#19193e70}
 label{display:block;margin:14px 0 5px}form input,form select{width:100%;font-size:16px;color:inherit;background:#f4f5fa}#remove{color:#b22;background:none}#scope,header button{font-size:13px}#day{max-width:65%}
+#counts{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}#counts label{font-size:12px;text-align:center}#counts input{padding:11px 0;text-align:center;margin-top:5px}.dates label{display:flex;gap:8px;align-items:center;white-space:nowrap}.dates input{width:100%;font-size:16px;min-width:0}#bulk{max-height:92dvh;overflow:auto}
 </style>
 <header><h1>頭痛チェッカー</h1><button id="csv">全件CSV ↓</button></header>
 <section>
 <div class="row"><h2>今の痛みは？</h2><strong id="clock"></strong></div>
 <div id="levels"></div><div class="row"><small>1　軽い</small><small>最も強い　10</small></div>
 <div class="actions"><button id="A" style="color:#047369;background:#dcf6ee">薬A　定期<br>食事の前後</button><button id="B" style="color:#994608;background:#ffeece">薬B　頓服<br>痛いとき</button></div>
-<div class="actions"><button id="past" class="primary">＋　日時を指定して追加</button></div>
+<div class="actions"><button id="past" class="primary">日時指定で1件</button><button id="batch" class="primary">＋ 一括追加</button></div>
 <div id="status" role="status">数字をタップするとその時刻で保存します</div></section>
-<section><div class="row"><h2>痛みの推移</h2><select id="scope" aria-label="期間"><option>今日</option><option>直近1時間</option><option>7日間</option><option>日付指定</option><option>全期間</option></select></div>
+<section><div class="row"><h2>痛みの推移</h2><select id="scope" aria-label="期間"><option>今日</option><option>直近1時間</option><option>7日間</option><option>日付指定</option><option>全期間</option><option>時間帯指定</option><option>直近3時間</option><option>直近6時間</option></select></div>
 <div id="custom" hidden><input type="date" id="day" aria-label="表示日"></div>
-<div id="stats"></div><canvas id="chart" aria-label="痛みの強さと服薬時刻。詳細は下の履歴"></canvas>
-<small style="color:#5345bd">● 痛みの強さ　</small><small style="color:#008579">┊ 薬A　</small><small style="color:#b45309">┊ 薬B</small>
+<div id="windowRange" hidden><div class="dates"><label>開始<input type="datetime-local" id="viewStart" required></label><label>終了<input type="datetime-local" id="viewEnd" required></label></div><small>終了の分まで含みます</small></div><div id="stats"></div><canvas id="chart" aria-label="痛みの強さと服薬時刻。詳細は下の履歴"></canvas>
+<small style="color:#5345bd">● 痛み　○ 推定　</small><small style="color:#008579">┊ 薬A　</small><small style="color:#b45309">┊ 薬B</small>
 </section>
 <section><div class="row"><h2>履歴</h2><small>タップで編集</small></div><p id="list"></p></section>
 <footer><button id="importBtn">CSVを取り込む</button><input type="file" hidden id="file" accept=".csv,text/csv"><p>旧版の服薬は「服薬（未分類）」として取り込み、履歴から薬A・Bに変更できます。</p>日本時間 ・ このブラウザに保存<br>サイトデータの消去で記録も消えます。全件CSVで控えを保存できます。</footer>
@@ -37,6 +38,7 @@ label{display:block;margin:14px 0 5px}form input,form select{width:100%;font-siz
 <label>時刻（時・分・秒）</label><div class="row" id="time"></div>
 <label for="note">薬の名前・量 / メモ（任意）</label><input id="note" maxlength="200">
 <div class="actions"><button type="button" id="remove">削除</button><button class="primary">保存</button></div></form></dialog>
+<dialog id="bulk"><form id="batchForm"><div class="row"><h2>痛みを一括追加</h2><button type="button" onclick="this.closest('dialog').close()">閉じる</button></div><div class="dates"><label>開始<input type="datetime-local" id="batchStart" required></label><label>終了<input type="datetime-local" id="batchEnd" required></label></div><p>強さごとの回数を入力</p><div id="counts"></div><p><small>全回数を時間内に等間隔で配置します。時刻と強さの順番は推定です。</small></p><div class="actions"><button class="primary" id="total"></button></div></form></dialog>
 <script>
 const el=id=>document.getElementById(id)
 const stamp=(ms=Date.now())=>new Date(ms+32400000).toISOString().slice(0,19).replace('T',' ')
@@ -109,6 +111,72 @@ el('entry').onsubmit=e=>{
 const ms=item=>Date.parse(item.at.replace(' ','T')+'+09:00')
 const drugColor=kind=>({A:'#008579',B:'#b45309',med:'#666'})[kind]
 const hour=3600000
+function distribute(counts,start,end){
+ const total=counts.reduce((sum,count)=>sum+count,0)
+ const slots=[]
+ counts.forEach((count,index)=>{
+  for(let n=0;n<count;n++)slots.push({kind:String(index+1),position:(n+0.5)/count})
+ })
+ slots.sort((a,b)=>a.position-b.position)
+ const note='【推定】'+stamp(start)+' ～ '+stamp(end)
+ return slots.map(({kind},index)=>{
+  const offset=Math.round((index+0.5)*(end-start)/total/1000)
+  return {kind,at:stamp(start+offset*1000),note,id:crypto.randomUUID()}
+ })
+}
+const estimated=item=>item.note?.startsWith('【推定】')
+function setRange(prefix,start,end){
+ el(prefix+'Start').value=stamp(start).slice(0,16).replace(' ','T')
+ el(prefix+'End').value=stamp(end).slice(0,16).replace(' ','T')
+}
+function range(prefix){
+ return ['Start','End'].map(side=>Date.parse(el(prefix+side).value+'+09:00'))
+}
+const counts=[]
+for(let level=1;level<=10;level++){
+ const label=document.createElement('label')
+ label.textContent='痛み'+level
+ const input=document.createElement('input')
+ input.type='number'
+ input.inputMode='numeric'
+ input.min=0
+ input.placeholder='0'
+ label.append(input)
+ el('counts').append(label)
+ counts.push(input)
+}
+function quantities(){return counts.map(input=>Number(input.value))}
+el('batchForm').oninput=()=>{
+ const total=quantities().reduce((a,b)=>a+b,0)
+ el('total').textContent='合計 '+total+' 回を追加'
+}
+el('batch').onclick=()=>{
+ el('batchForm').reset()
+ setRange('batch',Date.now()-hour,Date.now())
+ el('batchForm').oninput()
+ el('bulk').showModal()
+}
+el('batchForm').onsubmit=event=>{
+ event.preventDefault()
+ const [start,end]=range('batch')
+ const amounts=quantities()
+ const total=amounts.reduce((a,b)=>a+b,0)
+ if(!(end>start)||end>Date.now())return alert('開始より後で、現在までの終了日時を指定してください')
+ if(!total||total>Math.min(10000,(end-start)/1000))return alert('回数を1回以上、指定区間の秒数以内で入力してください（1回の追加は最大1万件）')
+ if(!read())return
+ const next=data.concat(distribute(amounts,start,end)).sort((a,b)=>a.at.localeCompare(b.at))
+ try{localStorage.setItem(key,JSON.stringify(next))}
+ catch{return alert('保存できませんでした。空き容量を確認してください')}
+ data=next
+ el('bulk').close()
+ el('status').textContent=total+'回を推定時刻で保存しました'
+ setRange('view',start,end)
+ el('scope').selectedIndex=5
+ render()
+}
+setRange('view',Date.now()-hour,Date.now())
+el('viewStart').onchange=el('viewEnd').onchange=render
+
 function render(){
  const mode=el('scope').selectedIndex
  el('custom').hidden=mode!==3
@@ -118,10 +186,26 @@ function render(){
  if(mode===1){start=now-hour;end=now+1}
  if(mode===2)start-=144*hour
  if(mode===4&&data.length)start=Date.parse(data[0].at.slice(0,10)+'T00:00:00+09:00')
+ el('windowRange').hidden=mode!==5
+ if(mode===6||mode===7){start=now-(mode===6?3:6)*hour;end=now+1}
+ if(mode===5){
+  const limits=range('view')
+  start=limits[0]
+  end=limits[1]+60000
+  const valid=end>start
+  el('chart').hidden=!valid
+  if(!valid){
+   el('stats').textContent='開始・終了の日時を順に指定してください'
+   el('list').replaceChildren()
+   return
+  }
+ }else el('chart').hidden=false
  const rows=data.filter(item=>ms(item)>=start&&ms(item)<end)
  const pain=rows.filter(item=>Number.isFinite(+item.kind))
  const peak=pain.reduce((max,item)=>Math.max(max,+item.kind),0)
  el('stats').textContent='痛みあり '+pain.filter(item=>+item.kind).length+'件　 最大 '+(pain.length?peak:'–')+'　 服薬 '+(rows.length-pain.length)+'回'
+ const approx=pain.filter(estimated).length
+ if(approx)el('stats').textContent+='（推定時刻 '+approx+'件）'
  const canvas=el('chart'),w=canvas.clientWidth
  canvas.width=w*2;canvas.height=360
  const ctx=canvas.getContext('2d')
@@ -135,8 +219,8 @@ function render(){
  }
  ctx.textAlign='center'
  for(let i=0;i<=4;i++){
- const tick=stamp(start+(end-start)*i/4)
- ctx.fillText(end-start>24*hour?tick.slice(5,10):i===4&&mode!==1?'24:00':tick.slice(11,16),27+i*(w-49)/4,168)
+ const tick=stamp(start+(end-start-(mode===5?60000:0))*i/4)
+ ctx.fillText(end-start>24*hour?tick.slice(5,10):i===4&&[0,2,3,4].includes(mode)?'24:00':tick.slice(11,16),27+i*(w-49)/4,168)
  }
  ctx.fillStyle='#008579'
  for(const item of rows)if(!Number.isFinite(+item.kind)){
@@ -145,7 +229,9 @@ function render(){
  }
  ctx.fillStyle='#5644c8'
  for(const item of pain){
- ctx.beginPath();ctx.arc(x(item),y(+item.kind),4,0,Math.PI*2);ctx.fill()
+ ctx.beginPath();ctx.arc(x(item),y(+item.kind),4,0,Math.PI*2)
+ if(estimated(item)){ctx.strokeStyle='#5644c8';ctx.lineWidth=1.6;ctx.stroke()}
+ else ctx.fill()
  }
  if(!rows.length)ctx.fillText('この期間の記録はありません',w/2,74)
  const list=el('list')
@@ -156,7 +242,7 @@ function render(){
  info.textContent=item.at.slice(5)+(item.note?'　'+item.note:'')
  tag.textContent=describe(item)
  if(+item.kind>0){
- if(last){
+ if(last&&!estimated(last)&&!estimated(item)){
  const seconds=(ms(item)-ms(last))/1000
  const gap=document.createElement('small')
  gap.textContent='前の痛みから '+Math.floor(seconds/3600)+'時間'+Math.floor(seconds%3600/60)+'分'+seconds%60+'秒'
