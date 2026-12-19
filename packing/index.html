@@ -1,0 +1,49 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>旅の持ち物</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:680px;padding:20px 15px 60px;background:#f6f6ef;color:#183e39;font:16px system-ui,sans-serif}button,input,select{font:inherit;color:inherit;accent-color:#137667}button,summary,label{cursor:pointer;touch-action:manipulation}button{background:none;border:none;min-height:44px;padding:0 10px;font-size:14px;font-weight:600}header,nav,section,article,label,footer{display:flex;align-items:center;justify-content:space-between}h1{font-size:25px;letter-spacing:.05em}header button{border:1px solid #ccd5cd;border-radius:24px}aside{background:#124e49;color:white;border-radius:20px;padding:20px;position:relative;overflow:hidden}svg{position:absolute;right:3%;top:3px;width:120px}small{font-size:12px;letter-spacing:.14em}strong{display:block;font-size:24px;margin:5px 0 17px}progress{display:block;position:relative;width:100%;height:8px;appearance:none;border:0;border-radius:8px;overflow:hidden;background:#46736d}progress::-webkit-progress-bar{background:#46736d}progress::-webkit-progress-value{background:#ffd176}progress::-moz-progress-bar{background:#ffd176}
+nav{position:sticky;top:0;padding:12px 0;background:#f6f6ef;gap:8px;z-index:1}nav button{flex:1;background:#e6ebe4;border-radius:13px;padding:10px 2px;font-size:clamp(12px,3.55vw,16px)}nav button[aria-pressed=true],.primary{background:#146b60;color:white}nav span{display:block;font:14px system-ui;margin-top:4px}section{margin:0 0 10px}section label{font-size:14px}input[type=checkbox]{width:22px;height:22px;margin:0 11px 0 0;flex:none}main,dialog{border-radius:17px;background:white;border:1px solid #dde4db;overflow:hidden}article{border-bottom:1px solid #e9ede7}article:last-child{border:0}article label{flex:1;justify-content:flex-start;padding:14px;overflow-wrap:anywhere;min-width:0}article button{color:#59736d;width:48px;flex:none}.done,.skip{background:#eef1ec;color:#71807b}.done label{text-decoration:line-through}.skip label{font-size:14px}.primary{border-radius:12px;padding:0 16px}p,details{font-size:14px;color:#536a64;line-height:1.8}dialog{width:min(92%,390px);color:inherit;padding:20px;overflow:auto}dialog::backdrop{background:#142e2b77}dialog input:not([type=checkbox]),select{width:100%;padding:12px;border:1px solid #bacbc3;border-radius:10px;margin-bottom:15px}dialog label{justify-content:start;padding:10px 0}footer{margin-top:18px}#del{color:#ad4634}details{margin-top:22px}summary{padding:10px 0}main p{text-align:center}
+</style>
+<header><h1>旅の持ち物</h1><button id="clearAll">↻ リセット</button></header>
+<aside><svg viewBox="0 0 140 110" aria-hidden="true"><circle cx="88" cy="55" r="44" fill="#28635b"/><g transform="rotate(12 83 60)" stroke="#103f3b" stroke-width="3"><path d="M69 40V14H95V40" fill="none" stroke="#ffefd1"/><rect x="47" y="34" width="68" height="60" rx="10" fill="#ffc163"/><path d="M60 35V93M101 35V93" stroke="#cf823f"/><circle cx="61" cy="96" r="4"/><circle cx="102" cy="96" r="4"/><path d="M69 62l8 8 15-18" fill="none" stroke="#13544d" stroke-width="5"/></g><path fill="#ffedc6" d="M30 15l3 10 10 3-10 3-3 10-3-10-10-3 10-3zM129 61l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg><small id="count"></small><strong aria-live="polite" id="left"></strong><progress id="bar"></progress></aside>
+<nav><button>スーツケース・リュック<span></span></button><button>手持ち<span></span></button></nav>
+<section><label><input type="checkbox" id="only">未チェックのみ</label><button class="primary" id="add">＋ 持ち物を追加</button></section><main></main>
+<p id="note">項目をタップしてチェック。右の「•••」で編集できます。</p>
+<details><summary>保存とバックアップ</summary>このブラウザに自動保存します。機種変更や閲覧データの削除前に書き出してください。<br><button id="out">書き出す</button><button id="read">読み込む</button><input hidden type="file" id="file" accept=".json"></details>
+<dialog id="editor"><form id="form"><h3 id="title"></h3><input id="item" aria-label="持ち物" placeholder="持ち物の名前" required maxlength="150"><select id="bag" aria-label="入れる場所"><option>スーツケース・リュック</option><option>手持ち</option></select><label><input type="checkbox" id="skip">今回は不要</label><footer><button type="button" id="del">削除</button><button type="button" onclick="editor.close()">キャンセル</button><button class="primary">保存</button></footer></form></dialog>
+<script>
+const key='travel.pack.v1',tabs=[...document.querySelectorAll('nav button')],main=document.querySelector('main')
+let data=['着替え|下着|靴下|寝巻き|洗面用具|タオル|充電器|ケーブル|洗濯物用の袋','スマートフォン|財布|鍵|身分証明書|乗車券|ハンカチ|ティッシュ|折りたたみ傘|飲み物'].flatMap((s,b)=>s.split('|').map(n=>({n,b,d:false,s:false}))),active=0,current
+function valid(a){return Array.isArray(a)&&a.every(x=>x&&typeof x.n==='string'&&x.n.trim()&&[0,1].includes(x.b)&&typeof x.d==='boolean'&&typeof x.s==='boolean')}
+try{let a=JSON.parse(localStorage.getItem(key));if(valid(a))data=a}catch{note.textContent='保存データを読み込めませんでした'}
+function save(){try{localStorage.setItem(key,JSON.stringify(data))}catch{note.textContent='自動保存できません。書き出して保管してください。'}draw()}
+function draw(){
+let a=data.filter(x=>!x.s),d=a.filter(x=>x.d).length
+count.textContent='荷造り　'+d+' / '+a.length
+left.textContent=!a.length?'対象なし':d===a.length?'準備完了！':'あと '+(a.length-d)+' 点'
+bar.max=a.length||1;bar.value=d
+tabs.forEach((t,i)=>{let g=a.filter(x=>x.b===i);t.setAttribute('aria-pressed',active===i);t.querySelector('span').textContent=g.filter(x=>x.d).length+' / '+g.length})
+main.replaceChildren()
+for(let x of data){
+if(x.b!==active||only.checked&&(x.d||x.s))continue
+let r=document.createElement('article')
+r.className=x.s?'skip':x.d?'done':''
+r.innerHTML='<label><input type="checkbox"><span></span></label><button>•••</button>'
+r.querySelector('span').textContent=(x.s?'今回は不要 ｜ ':'')+x.n
+let c=r.querySelector('input');c.checked=x.d;c.disabled=x.s;c.onchange=()=>{x.d=c.checked;save()}
+let e=r.querySelector('button');e.setAttribute('aria-label',x.n+'を編集');e.onclick=()=>edit(x)
+main.append(r)}
+if(!main.children.length)main.innerHTML=only.checked?'<p>このバッグに未チェックの物はありません</p>':'<p>持ち物を追加してください</p>'
+}
+tabs.forEach((t,i)=>t.onclick=()=>{active=i;draw();scrollTo(0,0)})
+only.onchange=draw
+function edit(x){current=x;document.getElementById('title').textContent=x?'持ち物を編集':'持ち物を追加';del.hidden=!x;item.value=x?.n||'';bag.selectedIndex=x?.b??active;skip.checked=!!x?.s;editor.showModal();if(!x)item.focus()}
+add.onclick=()=>edit()
+form.onsubmit=e=>{e.preventDefault();if(!item.value.trim())return item.focus()
+let x=current||{d:false};x.n=item.value.trim();x.b=bag.selectedIndex;x.s=skip.checked;if(x.s)x.d=false;if(!current)data.unshift(x);editor.close();save()}
+del.onclick=()=>{if(confirm(current.n+' を今後のリストからも削除しますか？')){data.splice(data.indexOf(current),1);editor.close();save()}}
+clearAll.onclick=()=>{if(confirm('両方のバッグのチェックと「今回は不要」を解除しますか？追加・編集した持ち物は残ります。')){data.forEach(x=>x.d=x.s=false);only.checked=false;save()}}
+out.onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download='packing.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+read.onclick=()=>file.click()
+file.onchange=async()=>{try{let a=JSON.parse(await file.files[0].text());if(!valid(a))throw Error();if(confirm(a.length+'件で現在のリストを置き換えますか？')){data=a;only.checked=false;save()}}catch{alert('このファイルを読み込めません')}file.value=''}
+draw()
+</script></html>
