@@ -2,52 +2,110 @@
 <style>
 *{box-sizing:border-box}body{margin:auto;max-width:680px;padding:20px 15px 60px;background:#f6f6ef;color:#183e39;font:16px system-ui,sans-serif}button,input,select{font:inherit;color:inherit;accent-color:#137667}button,summary,label{cursor:pointer;touch-action:manipulation}button{background:none;border:none;min-height:44px;padding:0 10px;font-size:14px;font-weight:600}header,nav,section,article,label,footer{display:flex;align-items:center;justify-content:space-between}h1{font-size:25px;letter-spacing:.05em}header button{border:1px solid #ccd5cd;border-radius:24px}aside{background:#124e49;color:white;border-radius:20px;padding:20px;position:relative;overflow:hidden}svg{position:absolute;right:3%;top:3px;width:120px}small{font-size:12px;letter-spacing:.14em}strong{display:block;font-size:24px;margin:5px 0 17px}progress{display:block;position:relative;width:100%;height:8px;appearance:none;border:0;border-radius:8px;overflow:hidden;background:#46736d}progress::-webkit-progress-bar{background:#46736d}progress::-webkit-progress-value{background:#ffd176}progress::-moz-progress-bar{background:#ffd176}
 nav{position:sticky;top:0;padding:12px 0;background:#f6f6ef;gap:8px;z-index:1}nav button{flex:1;background:#e6ebe4;border-radius:13px;padding:10px 2px;font-size:clamp(12px,3.55vw,16px)}nav button[aria-pressed=true],.primary{background:#146b60;color:white}nav span{display:block;font:14px system-ui;margin-top:4px}section{margin:0 0 10px}section label{font-size:14px}input[type=checkbox]{width:22px;height:22px;margin:0 11px 0 0;flex:none}main,dialog{border-radius:17px;background:white;border:1px solid #dde4db;overflow:hidden}article{border-bottom:1px solid #e9ede7}article:last-child{border:0}article label{flex:1;justify-content:flex-start;padding:14px;overflow-wrap:anywhere;min-width:0}article button{color:#59736d;width:48px;flex:none}.done,.skip{background:#eef1ec;color:#71807b}.done label{text-decoration:line-through}.skip label{font-size:14px}.primary{border-radius:12px;padding:0 16px}p,details{font-size:14px;color:#536a64;line-height:1.8}dialog{width:min(92%,390px);color:inherit;padding:20px;overflow:auto}dialog::backdrop{background:#142e2b77}dialog input:not([type=checkbox]),select{width:100%;padding:12px;border:1px solid #bacbc3;border-radius:10px;margin-bottom:15px}dialog label{justify-content:start;padding:10px 0}footer{margin-top:18px}#del{color:#ad4634}details{margin-top:22px}summary{padding:10px 0}main p{text-align:center}
+#modes{display:flex;background:#e4e9df;padding:4px;border-radius:15px;margin:4px 0 14px}#modes button{flex:1;border-radius:12px;font-size:16px}#modes [aria-pressed=true]{background:white;box-shadow:0 2px 5px #15332e18;color:#126658}
+#tools{display:flex;gap:6px;align-items:center;margin:12px 0 0}#tools button{border:1px solid #c5d5cc;border-radius:12px;min-height:40px}#tools button[aria-pressed=true],#sort[aria-pressed=true]{background:#ffe2a2;color:#513d18}#tools button:last-child{margin-left:auto}
+main{background:none;border:none;overflow:visible}article{background:white}article.done,article.skip{background:#eaf0e9}article:last-child{border-radius:0 0 15px 15px}h2{display:flex;align-items:center;margin:14px 0 0;background:#dce9df;border-radius:15px 15px 0 0;padding:0 5px}h2 button:first-child{flex:1;text-align:left;font-size:15px}h2 span{font:13px system-ui;padding-right:10px}button:disabled{opacity:.26}article button,h2 button{width:44px}article label{padding-right:4px}#sort{border-radius:10px;padding:0 5px}section button{padding:0 6px;font-size:13px}section .primary{padding:0 9px}section label{font-size:13px}#only{margin-right:5px}#choices{max-height:53vh;overflow:auto}#choices label{font-size:14px}dialog{max-height:92dvh}#modes button{padding:0 4px}#tools button{font-size:13px}nav{padding-bottom:7px}header h1{margin:8px 0 14px}#add{white-space:nowrap}
 </style>
 <header><h1>旅の持ち物</h1><button id="clearAll">↻ リセット</button></header>
-<aside><svg viewBox="0 0 140 110" aria-hidden="true"><circle cx="88" cy="55" r="44" fill="#28635b"/><g transform="rotate(12 83 60)" stroke="#103f3b" stroke-width="3"><path d="M69 40V14H95V40" fill="none" stroke="#ffefd1"/><rect x="47" y="34" width="68" height="60" rx="10" fill="#ffc163"/><path d="M60 35V93M101 35V93" stroke="#cf823f"/><circle cx="61" cy="96" r="4"/><circle cx="102" cy="96" r="4"/><path d="M69 62l8 8 15-18" fill="none" stroke="#13544d" stroke-width="5"/></g><path fill="#ffedc6" d="M30 15l3 10 10 3-10 3-3 10-3-10-10-3 10-3zM129 61l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg><small id="count"></small><strong aria-live="polite" id="left"></strong><progress id="bar"></progress></aside>
-<nav><button>スーツケース・リュック<span></span></button><button>手持ち<span></span></button></nav>
-<section><label><input type="checkbox" id="only">未チェックのみ</label><button class="primary" id="add">＋ 持ち物を追加</button></section><button hidden id="preset">初期リスト（59項目）に切り替える</button><main></main>
-<p id="note">項目をタップしてチェック。右の「•••」で編集できます。</p>
-<details><summary>保存とバックアップ</summary>このブラウザに自動保存します。機種変更や閲覧データの削除前に書き出してください。<br><button id="out">書き出す</button><button id="read">読み込む</button><input hidden type="file" id="file" accept=".json"></details>
-<dialog id="editor"><form id="form"><h3 id="title"></h3><input id="item" aria-label="持ち物" placeholder="持ち物の名前" required maxlength="150"><select id="bag" aria-label="入れる場所"><option>スーツケース・リュック</option><option>手持ち</option></select><label><input type="checkbox" id="skip">今回は不要</label><footer><button type="button" id="del">削除</button><button type="button" onclick="editor.close()">キャンセル</button><button class="primary">保存</button></footer></form></dialog>
+<div id="modes"><button>旅行</button><button>出張</button><button>スノボ</button></div><aside><svg viewBox="0 0 140 110" aria-hidden="true"><circle cx="88" cy="55" r="44" fill="#28635b"/><g transform="rotate(12 83 60)" stroke="#103f3b" stroke-width="3"><path d="M69 40V14H95V40" fill="none" stroke="#ffefd1"/><rect x="47" y="34" width="68" height="60" rx="10" fill="#ffc163"/><path d="M60 35V93M101 35V93" stroke="#cf823f"/><circle cx="61" cy="96" r="4"/><circle cx="102" cy="96" r="4"/><path d="M69 62l8 8 15-18" fill="none" stroke="#13544d" stroke-width="5"/></g><path fill="#ffedc6" d="M30 15l3 10 10 3-10 3-3 10-3-10-10-3 10-3zM129 61l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg><small id="count"></small><strong aria-live="polite" id="left"></strong><progress id="bar"></progress></aside>
+<div id="tools"><button id="summer">☀ 夏</button><button id="winter">❄ 冬</button><button id="ideas">＋ 追加候補</button></div><nav><button>スーツケース・リュック<span></span></button><button>手持ち<span></span></button></nav>
+<section><label><input type="checkbox" id="only">未チェックのみ</label><button id="sort">↕ 並び替え</button><button class="primary" id="add">＋ 追加</button></section><main></main>
+<p id="note">夏・冬をONにすると季節用品が加わります。見出しをタップで折りたためます。右の「•••」で編集できます。</p>
+<details><summary>保存とバックアップ</summary>3種類のリストをこのブラウザに自動保存します。機種変更や閲覧データの削除前に書き出してください。<br><button id="out">書き出す</button><button id="read">読み込む</button><input hidden type="file" id="file" accept=".json"></details>
+<dialog id="editor"><form id="form"><h3 id="title"></h3><input id="item" aria-label="持ち物" placeholder="持ち物の名前" required maxlength="150"><select id="bag" aria-label="入れる場所"><option>スーツケース・リュック</option><option>手持ち</option></select><select id="genre" aria-label="ジャンル"></select><label><input type="checkbox" id="skip">今回は不要</label><footer><button type="button" id="del">削除</button><button type="button" onclick="editor.close()">キャンセル</button><button class="primary">保存</button></footer></form></dialog>
+<dialog id="suggest"><h3>持ち物の追加候補</h3><div id="choices"></div><footer><button onclick="suggest.close()">閉じる</button><button class="primary" id="take">選択して追加</button></footer></dialog>
 <script>
-const key='travel.pack.v1',tabs=[...document.querySelectorAll('nav button')],main=document.querySelector('main')
-const defaults=()=>[{"n":"着替え 1セット","b":0,"d":false,"s":false},{"n":"イヤホン充電コード","b":0,"d":false,"s":false},{"n":"チケットホルダー（チケット・マスク・学割証・商品券）","b":0,"d":false,"s":false},{"n":"ボールペン","b":0,"d":false,"s":false},{"n":"手紙・封筒","b":0,"d":false,"s":false},{"n":"制汗剤","b":0,"d":false,"s":false},{"n":"日焼け止め","b":0,"d":false,"s":false},{"n":"ヘアスプレー","b":0,"d":false,"s":false},{"n":"ヘアアイロン","b":0,"d":false,"s":false},{"n":"ドライヤー","b":0,"d":false,"s":false},{"n":"眉のお手入れセット","b":0,"d":false,"s":false},{"n":"眼鏡","b":0,"d":false,"s":false},{"n":"化粧水","b":0,"d":false,"s":false},{"n":"乳液","b":0,"d":false,"s":false},{"n":"洗顔料","b":0,"d":false,"s":false},{"n":"ヘアオイル","b":0,"d":false,"s":false},{"n":"鏡","b":0,"d":false,"s":false},{"n":"スマホスタンド","b":0,"d":false,"s":false},{"n":"BBクリーム","b":0,"d":false,"s":false},{"n":"フェイスパウダー","b":0,"d":false,"s":false},{"n":"シェーバー","b":0,"d":false,"s":false},{"n":"シェーバー充電器","b":0,"d":false,"s":false},{"n":"ダッカール","b":0,"d":false,"s":false},{"n":"ひげそり","b":0,"d":false,"s":false},{"n":"ピンセット","b":0,"d":false,"s":false},{"n":"ジェル","b":0,"d":false,"s":false},{"n":"パソコン","b":0,"d":false,"s":false},{"n":"パソコン充電器","b":0,"d":false,"s":false},{"n":"マウス","b":0,"d":false,"s":false},{"n":"ガム","b":0,"d":false,"s":false},{"n":"歯ブラシ","b":0,"d":false,"s":false},{"n":"ネックレス","b":0,"d":false,"s":false},{"n":"着ていく服 1セット","b":1,"d":false,"s":false},{"n":"パスケース","b":1,"d":false,"s":false},{"n":"ギャツビー","b":1,"d":false,"s":false},{"n":"ハンカチ","b":1,"d":false,"s":false},{"n":"ポケットティッシュ","b":1,"d":false,"s":false},{"n":"財布・保険証・免許証・カードキー","b":1,"d":false,"s":false},{"n":"現金","b":1,"d":false,"s":false},{"n":"あめ","b":1,"d":false,"s":false},{"n":"酔い止め","b":1,"d":false,"s":false},{"n":"水筒","b":1,"d":false,"s":false},{"n":"スマホ","b":1,"d":false,"s":false},{"n":"サブスマホ","b":1,"d":false,"s":false},{"n":"イヤホン","b":1,"d":false,"s":false},{"n":"サブイヤホン","b":1,"d":false,"s":false},{"n":"モバイルバッテリー","b":1,"d":false,"s":false},{"n":"モバイルバッテリー 2台目","b":1,"d":false,"s":false},{"n":"充電アダプター","b":1,"d":false,"s":false},{"n":"スマホ充電コード","b":1,"d":false,"s":false},{"n":"モバイルバッテリー充電コード","b":1,"d":false,"s":false},{"n":"家の鍵","b":1,"d":false,"s":false},{"n":"スーパーの袋","b":1,"d":false,"s":false},{"n":"タオル","b":1,"d":false,"s":false},{"n":"ネックピロー","b":1,"d":false,"s":false},{"n":"サンダル","b":1,"d":false,"s":false},{"n":"ハンディファン","b":1,"d":false,"s":false},{"n":"ネッククーラー","b":1,"d":false,"s":false},{"n":"アイスノン ミスト","b":1,"d":false,"s":false}]
-let data=defaults(),active=0,current
+const original=[["着替え 1セット",0],["イヤホン充電コード",0],["チケットホルダー（チケット・マスク・学割証・商品券）",0],["ボールペン",0],["手紙・封筒",0],["制汗剤",0],["日焼け止め",0],["ヘアスプレー",0],["ヘアアイロン",0],["ドライヤー",0],["眉のお手入れセット",0],["眼鏡",0],["化粧水",0],["乳液",0],["洗顔料",0],["ヘアオイル",0],["鏡",0],["スマホスタンド",0],["BBクリーム",0],["フェイスパウダー",0],["シェーバー",0],["シェーバー充電器",0],["ダッカール",0],["ひげそり",0],["ピンセット",0],["ジェル",0],["パソコン",0],["パソコン充電器",0],["マウス",0],["ガム",0],["歯ブラシ",0],["ネックレス",0],["着ていく服 1セット",1],["パスケース",1],["ギャツビー",1],["ハンカチ",1],["ポケットティッシュ",1],["財布・保険証・免許証・カードキー",1],["現金",1],["あめ",1],["酔い止め",1],["水筒",1],["スマホ",1],["サブスマホ",1],["イヤホン",1],["サブイヤホン",1],["モバイルバッテリー",1],["モバイルバッテリー 2台目",1],["充電アダプター",1],["スマホ充電コード",1],["モバイルバッテリー充電コード",1],["家の鍵",1],["スーパーの袋",1],["タオル",1],["ネックピロー",1],["サンダル",1],["ハンディファン",1],["ネッククーラー",1],["アイスノン ミスト",1]]
+const categories=['貴重品','出張','スノボ用品','衣類','電気類','化粧品類','洗面・身だしなみ','健康・衛生','夏','冬','移動・便利グッズ','その他']
+const names=['旅行','出張','スノボ'], key='travel.pack.v2',tabs=[...document.querySelectorAll('nav button')],modes=[...document.querySelectorAll('#modes button')],main=document.querySelector('main')
+function classify(n){
+for(const [i,re] of [[8,/日焼け|制汗|ファン|ネッククーラー|アイスノン|サンダル|ギャツビー/],[9,/カイロ|マフラー|手袋|防寒/],[0,/財布|現金|鍵|チケット|パスケース|身分証|乗車券/],[4,/充電|スマホ|イヤホン|パソコン|マウス|バッテリー|ケーブル/],[5,/化粧|乳液|クリーム|パウダー|ヘアオイル|ジェル|スプレー|鏡$|眉/],[6,/眼鏡|歯|洗顔|洗面|ひげ|シェーバー|ダッカール|ピンセット|ドライヤー|アイロン/],[3,/着替|服|靴下|下着|ネックレス|寝巻/],[7,/酔い止め|ハンカチ|ティッシュ|タオル/],[10,/ガム|あめ|水筒|ペン|袋|ネックピロー|傘|飲み物/]])if(re.test(n)&&n!=='眼鏡')return i
+return n==='眼鏡'?6:11}
+function make(n,b,g=classify(n)){return {n,b,g,d:false,s:false}}
+function defaults(i){
+let list=original.filter((_,j)=>!i||[0,1,2,3,6,11,12,13,14,20,21,30,32,33,35,36,37,38,40,41,42,44,46,48,49,51,52,53].includes(j)||i===1&&[26,27,28].includes(j)).map(([n,b])=>make(n,b))
+function group(g,b,s){s.split('|').forEach(n=>list.push(make(n,b,g)))}
+group(3,0,'下着|靴下|寝巻き|羽織りもの')
+group(6,0,'歯磨き粉|シャンプー|トリートメント')
+group(7,1,'常備薬|絆創膏|マスク|ウェットティッシュ')
+group(10,1,'折りたたみ傘|エコバッグ')
+group(10,0,'洗濯物用の袋|圧縮袋|延長コード')
+if(i===2)list.find(x=>x.n==="日焼け止め").g=7;group(8,1,'汗拭きシート|虫よけ|日傘')
+group(9,0,'防寒インナー|厚手の靴下')
+group(9,1,'カイロ|マフラー|手袋|リップクリーム')
+if(i===1){group(1,1,'社員証|名刺・名刺入れ|訪問先の資料|領収書用ポーチ|社用スマホ|ノート');group(1,0,'ワイシャツ|スーツ|ベルト|革靴|ネクタイ|PC用映像変換アダプター|社用スマホ充電器')}
+if(i===2){group(2,0,'ボード・ビンディング|ブーツ|ボードケース|ウェア上|ウェア下|ゴーグル|ヘルメット|プロテクター|防水グローブ|インナーグローブ|ネックウォーマー|スノボ用靴下|速乾インナー|濡れ物用の袋|帰りの着替え');group(2,1,'リフト券・引換用QR|リフト券ホルダー|レンタル予約控え|スマホ防水ケース')}
+return list}
+function fresh(i){return {list:defaults(i),order:categories.map((_,j)=>j),summer:false,winter:i===2}}
+let all=names.map((_,i)=>fresh(i)),mode=0,active=0,current,sorting=false,fold=new Set(),pending=[],blocked=false
+const state=()=>all[mode],visible=x=>x.g===8?state().summer:x.g===9?state().winter:true
 function valid(a){return Array.isArray(a)&&a.every(x=>x&&typeof x.n==='string'&&x.n.trim()&&[0,1].includes(x.b)&&typeof x.d==='boolean'&&typeof x.s==='boolean')}
-try{let a=JSON.parse(localStorage.getItem(key));if(valid(a))data=a}catch{note.textContent='保存データを読み込めませんでした'}
-function save(){try{localStorage.setItem(key,JSON.stringify(data))}catch{note.textContent='自動保存できません。書き出して保管してください。'}draw()}
-const presetButton=document.getElementById('preset')
-presetButton.onclick=()=>{if(confirm('現在の持ち物とチェックを59項目の初期リストに置き換えます。必要なら先に下部から書き出してください。切り替えますか？')){data=defaults();only.checked=false;active=0;save()}}
+function decode(a){
+if(!Array.isArray(a)||a.length!==3||!a.every(t=>t&&valid(t.list)&&t.list.every(x=>Number.isInteger(x.g)&&categories[x.g])&&Array.isArray(t.order)&&new Set(t.order).size===categories.length&&t.order.every(g=>Number.isInteger(g)&&categories[g])&&typeof t.summer==='boolean'&&typeof t.winter==='boolean'))throw Error()
+return a}
+function migrate(a){if(!valid(a))throw Error();return {...fresh(0),list:a.map(x=>({...x,g:classify(x.n)})),summer:true,winter:true}}
+try{let raw=localStorage.getItem(key),old=localStorage.getItem('travel.pack.v1');if(raw)all=decode(JSON.parse(raw));else if(old)all[0]=migrate(JSON.parse(old))}catch{blocked=true;note.textContent='保存データを開けません。上書きを停止しています。'}
+function save(){if(!blocked)try{localStorage.setItem(key,JSON.stringify(all))}catch{note.textContent='自動保存できません。書き出して保管してください。'}draw()}
+function button(parent,label,fn){let b=document.createElement('button');b.textContent=label;b.onclick=fn;parent.append(b);return b}
+function arrows(parent,array,shown,x,label){
+for(let dir of [-1,1]){let target=shown[shown.indexOf(x)+dir],b=button(parent,dir<0?'↑':'↓',()=>{let a=array.indexOf(x),z=array.indexOf(target);[array[a],array[z]]=[array[z],array[a]];save()});b.disabled=target===undefined;b.setAttribute('aria-label',label+(dir<0?'を上へ':'を下へ'))}}
+const pressed=(b,on)=>b.setAttribute('aria-pressed',on)
 function draw(){
-presetButton.hidden=defaults().every(x=>data.some(y=>y.n===x.n))
-let a=data.filter(x=>!x.s),d=a.filter(x=>x.d).length
-count.textContent='荷造り　'+d+' / '+a.length
+let t=state(),data=t.list.filter(visible),a=data.filter(x=>!x.s),d=a.filter(x=>x.d).length
+modes.forEach((b,i)=>pressed(b,i===mode))
+for(let [b,k,n] of [[summer,'summer','夏'],[winter,'winter','冬']]){pressed(b,t[k]);b.textContent=n+' '+(t[k]?'✓ ON':'OFF')}
+sort.textContent=sorting?'完了':'↕ 並び替え';pressed(sort,sorting);only.disabled=sorting
+count.textContent=names[mode]+'　'+d+' / '+a.length
 left.textContent=!a.length?'対象なし':d===a.length?'準備完了！':'あと '+(a.length-d)+' 点'
 bar.max=a.length||1;bar.value=d
-tabs.forEach((t,i)=>{let g=a.filter(x=>x.b===i);t.setAttribute('aria-pressed',active===i);t.querySelector('span').textContent=g.filter(x=>x.d).length+' / '+g.length})
+tabs.forEach((b,i)=>{let g=a.filter(x=>x.b===i);pressed(b,active===i);b.querySelector('span').textContent=g.filter(x=>x.d).length+' / '+g.length})
 main.replaceChildren()
-for(let x of data){
-if(x.b!==active||only.checked&&(x.d||x.s))continue
-let r=document.createElement('article')
+let rows=data.filter(x=>x.b===active&&(!only.checked||!x.d&&!x.s)),groups=t.order.filter(g=>rows.some(x=>x.g===g))
+for(let g of groups){
+let group=document.createElement('div'),head=document.createElement('h2'),items=rows.filter(x=>x.g===g),total=a.filter(x=>x.b===active&&x.g===g)
+main.append(group);group.append(head)
+button(head,(fold.has(g)?'▸ ':'▾ ')+categories[g],()=>{fold.has(g)?fold.delete(g):fold.add(g);draw()})
+let num=document.createElement('span');num.textContent=total.filter(x=>x.d).length+' / '+total.length;head.append(num)
+if(sorting)arrows(head,t.order,groups,g,categories[g])
+if(fold.has(g))continue
+for(let x of items){
+let r=document.createElement('article');group.append(r)
 r.className=x.s?'skip':x.d?'done':''
-r.innerHTML='<label><input type="checkbox"><span></span></label><button>•••</button>'
+r.innerHTML='<label><input type="checkbox"><span></span></label>'
 r.querySelector('span').textContent=(x.s?'今回は不要 ｜ ':'')+x.n
-let c=r.querySelector('input');c.checked=x.d;c.disabled=x.s;c.onchange=()=>{x.d=c.checked;save()}
-let e=r.querySelector('button');e.setAttribute('aria-label',x.n+'を編集');e.onclick=()=>edit(x)
-main.append(r)}
-if(!main.children.length)main.innerHTML=only.checked?'<p>このバッグに未チェックの物はありません</p>':'<p>持ち物を追加してください</p>'
+let c=r.querySelector('input');c.checked=x.d;c.disabled=x.s||sorting;c.onchange=()=>{x.d=c.checked;save()}
+if(sorting)arrows(r,t.list,items,x,x.n)
+else button(r,'•••',()=>edit(x)).setAttribute('aria-label',x.n+'を編集')
+}}
+if(!groups.length)main.innerHTML=only.checked?'<p>未チェックの物はありません</p>':'<p>追加候補から持ち物を選べます</p>'
 }
-tabs.forEach((t,i)=>t.onclick=()=>{active=i;draw();scrollTo(0,0)})
-only.onchange=draw
-function edit(x){current=x;document.getElementById('title').textContent=x?'持ち物を編集':'持ち物を追加';del.hidden=!x;item.value=x?.n||'';bag.selectedIndex=x?.b??active;skip.checked=!!x?.s;editor.showModal();if(!x)item.focus()}
+modes.forEach((b,i)=>b.onclick=()=>{mode=i;active=0;sorting=only.checked=false;fold.clear();draw();scrollTo(0,0)})
+tabs.forEach((b,i)=>b.onclick=()=>{active=i;fold.clear();draw();scrollTo(0,0)})
+summer.onclick=()=>{state().summer=!state().summer;save()}
+winter.onclick=()=>{state().winter=!state().winter;save()}
+only.onchange=()=>{fold.clear();draw()}
+sort.onclick=()=>{sorting=!sorting;only.checked=false;fold.clear();draw()}
+categories.forEach(n=>genre.add(new Option(n)))
+function edit(x){current=x;document.getElementById('title').textContent=x?'持ち物を編集':'持ち物を追加';del.hidden=!x;item.value=x?.n||'';bag.selectedIndex=x?.b??active;genre.selectedIndex=x?.g??11;skip.checked=!!x?.s;editor.showModal();if(!x)item.focus()}
 add.onclick=()=>edit()
+function reveal(x){if(x.g===8)state().summer=true;if(x.g===9)state().winter=true;fold.delete(x.g)}
 form.onsubmit=e=>{e.preventDefault();if(!item.value.trim())return item.focus()
-let x=current||{d:false};x.n=item.value.trim();x.b=bag.selectedIndex;x.s=skip.checked;if(x.s)x.d=false;if(!current)data.unshift(x);editor.close();save()}
-del.onclick=()=>{if(confirm(current.n+' を今後のリストからも削除しますか？')){data.splice(data.indexOf(current),1);editor.close();save()}}
-clearAll.onclick=()=>{if(confirm('両方のバッグのチェックと「今回は不要」を解除しますか？追加・編集した持ち物は残ります。')){data.forEach(x=>x.d=x.s=false);only.checked=false;save()}}
-out.onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download='packing.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+let x=current||{d:false};x.n=item.value.trim();x.b=bag.selectedIndex;x.g=genre.selectedIndex;x.s=skip.checked;if(x.s)x.d=false;if(!current)state().list.unshift(x);reveal(x);editor.close();save()}
+del.onclick=()=>{if(confirm(current.n+' をこのリストから削除しますか？')){state().list.splice(state().list.indexOf(current),1);editor.close();save()}}
+clearAll.onclick=()=>{if(confirm(names[mode]+'の両バッグのチェックと「今回は不要」を解除しますか？非表示の季節用品も対象です。追加した物と並び順は残ります。')){state().list.forEach(x=>x.d=x.s=false);only.checked=false;fold.clear();save()}}
+ideas.onclick=()=>{
+let pool=[...defaults(mode),...defaults(0),make('パスポート',1,0),make('耳栓',1,10),make('アイマスク',1,10),make('携帯用スリッパ',0,10),make('予備のコンタクト',1,6),make('メイク落とし',0,5),make('防水スプレー',0,9),make('サングラス',1,8),make('予備の充電ケーブル',1,4)]
+let used=new Set(state().list.map(x=>x.n));pending=[];choices.replaceChildren()
+for(let g of state().order){
+let found=false
+for(let x of pool){if(x.g!==g||used.has(x.n))continue;used.add(x.n)
+if(!found){let b=document.createElement('b');b.textContent=categories[g];choices.append(b);found=true}
+let l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';l.append(c,(x.b?'手持ち ｜ ':'リュック ｜ ')+x.n);choices.append(l);pending.push([c,x])}}
+if(!pending.length)choices.textContent='候補はすべて登録済みです'
+suggest.showModal();choices.scrollTop=0}
+take.onclick=()=>{for(let [c,x] of pending)if(c.checked){state().list.push(x);reveal(x)}suggest.close();save()}
+out.onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(all)],{type:'application/json'}));a.download='packing-all.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 read.onclick=()=>file.click()
-file.onchange=async()=>{try{let a=JSON.parse(await file.files[0].text());if(!valid(a))throw Error();if(confirm(a.length+'件で現在のリストを置き換えますか？')){data=a;only.checked=false;save()}}catch{alert('このファイルを読み込めません')}file.value=''}
+file.onchange=async()=>{try{let a=JSON.parse(await file.files[0].text()),old=valid(a),next=old?[migrate(a),all[1],all[2]]:decode(a);if(confirm((old?'旅行のリスト':'3種類すべてのリスト')+'を置き換えますか？')){all=next;mode=active=0;sorting=only.checked=false;fold.clear();save()}}catch{alert('このファイルを読み込めません')}file.value=''}
 draw()
 </script></html>
