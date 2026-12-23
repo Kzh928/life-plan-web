@@ -775,10 +775,28 @@ function sanitizeRecipeLink(data){
  vv.source=out.source;vv.sourceName=out.sourceName;
  return out;
 }
-let pendingLinkRecipe=null;
-function linkImportDialog(incoming){
+let pendingLinkRecipe=null,pendingLinkURL='',pendingLinkHash='';
+function clearPendingRecipeLink(){
+ const hash=pendingLinkHash;
+ pendingLinkRecipe=null;pendingLinkURL='';pendingLinkHash='';
+ if(hash&&location.hash===hash){try{history.replaceState(null,'',location.pathname+location.search)}catch{}}
+}
+function makeRecipeTransferURL(token){
+ const u=new URL(location.href);u.hash='recipe='+token;return u.href;
+}
+function openRecipeInBrave(){
+ if(pendingLinkURL)location.href='brave://open-url?url='+encodeURIComponent(pendingLinkURL);
+}
+async function copyRecipeTransferLink(){
+ if(!pendingLinkURL)return;
+ try{await navigator.clipboard.writeText(pendingLinkURL);toast('コピーしました。Braveのアドレス欄に貼り付けてください。')}
+ catch{const box=$('#link-copy-fallback');box.open=true;const input=$('#link-copy-value');input.focus();input.select();input.setSelectionRange(0,input.value.length);toast('リンクを長押ししてコピーし、Braveに貼り付けてください。')}
+}
+function linkImportDialog(incoming,token,fromHash){
  if(shared){toast('通常のごはんの手帖で取り込んでください。');return}
  pendingLinkRecipe=incoming;
+ pendingLinkURL=makeRecipeTransferURL(token);
+ pendingLinkHash=fromHash?location.hash:'';
  const matchTitle=x=>x.title.trim().normalize('NFKC')===incoming.title.trim().normalize('NFKC');
  const canonical=x=>{try{const u=new URL(x);return u.origin+u.pathname.replace(/\/$/,'')}catch{return ''}};
  const fromSameSource=x=>incoming.source&&[x.source,...x.variants.filter(v=>v.scope==='general').map(v=>v.source)].some(u=>canonical(u)===canonical(incoming.source));
@@ -791,13 +809,14 @@ function linkImportDialog(incoming){
   (matching.length?'<div class="soft">同じ料理名または出典のレシピがあります。追加先を確認してください。既存の一般用・わが家用は上書きせず、別の一般用として追加します。</div>':'')+
   '<div class="field"><label for="link-target">追加先</label><select id="link-target"><option value="">新しいレシピ</option>'+recipes.map(r=>'<option value="'+esc(r.id)+'" '+(r.id===selected?'selected':'')+'>'+esc(r.title)+'</option>').join('')+'</select></div>'+
   (incoming.photo||v.steps.some(s=>s.photo)?'<p class="help">写真は外部URLです。画像の保存元に依存します。必要に応じて端末の写真に差し替えてください。</p>':'')+
+  '<div class="soft" style="margin-top:12px"><strong>Braveに保存したい場合</strong><p class="help">ブラウザによってレシピの保存先が異なります。Braveで普段使っている場合は、先に開き直してください。すでにBraveなら下の確認・編集へ進んでください。</p><div class="row"><button onclick="openRecipeInBrave()">Braveで開く ↗</button><button onclick="copyRecipeTransferLink()">取込リンクをコピー</button></div><details id="link-copy-fallback"><summary>開けない場合：Braveに貼り付ける</summary><textarea id="link-copy-value" readonly aria-label="取込リンク" style="width:100%;min-height:68px">'+esc(pendingLinkURL)+'</textarea><p class="help">リンクをコピーし、Braveのアドレス欄に貼り付けて開いてください。</p></details></div>'+
   '<p class="help">内容の確認画面を開きます。「保存する」までは登録されません。</p><button class="primary" onclick="confirmRecipeLink()">一般用の確認・編集へ</button>');
 }
 function confirmRecipeLink(){
  if(!pendingLinkRecipe)return;
  const target=$('#link-target').value,incoming=pendingLinkRecipe;
  if(draft&&$('#etitle')&&!confirm('今の未保存の編集を破棄して、取り込み画面に移りますか？'))return;
- pendingLinkRecipe=null;
+ clearPendingRecipeLink();
  prepareImported(incoming,target);
 }
 async function openRecipeLink(raw,fromHash=false){
@@ -806,10 +825,11 @@ async function openRecipeLink(raw,fromHash=false){
   const token=recipeLinkToken(raw);
   if(!token)throw Error('ごはんの手帖の取込リンクを貼り付けてください。');
   const incoming=await decodeRecipeLink(token);
-  linkImportDialog(incoming);
- }catch(e){toast('取り込めませんでした。'+(/^[\u3000-\u9fff]/.test(e.message)?e.message:'リンクの形式を確認してください。'))}
- finally{if(fromHash&&location.hash===raw){try{history.replaceState(null,'',location.pathname+location.search)}catch{}}}
+  if(fromHash&&location.hash!==raw)return;
+  linkImportDialog(incoming,token,fromHash);
+ }catch(e){toast('取り込めませんでした。'+(/^[\u3000-\u9fff]/.test(e.message)?e.message:'リンクの形式を確認してください。'));if(fromHash&&location.hash===raw){try{history.replaceState(null,'',location.pathname+location.search)}catch{}}}
 }
+$('#modal').addEventListener('close',()=>{if(!$('#modal').open&&pendingLinkRecipe)clearPendingRecipeLink()});
 function recipeLinkPasteDialog(){
  if($('#modal').open)closeModal();
  modal(titleBar('取込リンクを貼り付ける')+'<p>チャットで受け取った「ごはんの手帖」の取込リンクを貼り付けてください。</p>'+field('recipe-link-paste','取込リンク','','textarea')+'<button class="primary" onclick="openRecipeLink($(\'#recipe-link-paste\').value)">内容を確認</button>');
