@@ -1,6 +1,7 @@
 <!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#f8f7f0"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';script-src 'unsafe-inline';img-src blob: data:;connect-src 'none';base-uri 'none';form-action 'none'"><title>木の葉ノート</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f8f7f0;color:#223e37;font:15px/1.65 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;overflow-wrap:anywhere}main{max-width:750px;margin:auto;padding:calc(18px + env(safe-area-inset-top)) 18px 125px}button,input,textarea,select,a{font:inherit;color:inherit;touch-action:manipulation}button,a{cursor:pointer;border:none;background:none;padding:9px 12px;border-radius:14px;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;font-weight:600}button:active{opacity:.65}svg{width:21px;height:21px;flex:none;vertical-align:middle;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}h1,h2,p{margin:0 0 12px}h1,.brand{font:700 24px/1.5 Georgia,"Yu Mincho",serif;letter-spacing:.05em}h2{font-size:16px;margin:22px 0 10px}small,.muted{color:#65766e;font-size:13px;font-weight:400}input,textarea,select,.search{font-size:16px;border-radius:14px;border:1px solid #dedfd5;padding:12px;width:100%;background:white;min-width:0}textarea{min-height:25vh;resize:vertical}input[type=date]{appearance:none;min-height:49px}label{display:block;font-size:13px;font-weight:600;margin:13px 0 5px}input:focus,textarea:focus,select:focus{outline:2px solid #91bba4}.line,.row,header,nav,.search{display:flex;align-items:center;gap:8px}.row,header{justify-content:space-between}.grow{flex:1;min-width:0}.wide{width:100%}.primary{background:#20594a;color:white}.soft{background:#e3ece1;color:#245648}.danger{color:#a64331}.card{background:#fff;border:1px solid #e6e5d9;border-radius:19px;padding:17px;margin-bottom:12px}.gate{max-width:415px;margin:5vh auto 0;text-align:center}.gate .card{text-align:left;padding:22px}.gate button{width:100%;margin-top:14px}.gate h1{font-size:29px}.art{width:215px;height:auto;stroke:none}.brand{font-size:20px}.search{margin:18px 0 16px;padding:4px 14px}.search input{border:none;padding:8px 2px;outline:none}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tile{min-height:82px;align-items:start;flex-direction:column;text-align:left;font-size:15px;padding:12px 14px;border-radius:17px}.tile .row{width:100%}.tile small{color:inherit;font-size:12px}.tile svg{width:24px;height:24px}.tabs{display:flex;gap:6px;overflow:auto;margin:12px 0;scrollbar-width:none}.tabs button{white-space:nowrap;font-size:13px;min-height:38px;background:white}.tabs .sel{background:#235b4e;color:white}.note{padding:0;display:flex;align-items:start}.note>button:first-child{display:block;text-align:left;font-weight:400;padding:14px 0 14px 15px}.note b{font-size:16px}.clip{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;white-space:pre-wrap;color:#52655d;font-size:14px}.pic{width:68px;height:68px;border-radius:12px;object-fit:cover;float:right;margin-left:8px}.star{color:#b57619}.float{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:13px 25px;border-radius:30px;box-shadow:0 6px 22px #183c3933;white-space:nowrap}.paper{white-space:pre-wrap;line-height:1.9}.photo{width:100%;border-radius:14px;max-height:60vh;object-fit:contain}.foot{position:sticky;bottom:0;padding:10px 0 calc(10px + env(safe-area-inset-bottom));background:#f8f7f0}.crumb{flex-wrap:wrap;gap:0}.crumb button{padding:6px;color:#326353;font-size:14px}mark{background:#ffe8a6}#msg{position:fixed;z-index:8;top:10px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;background:#253e37;color:white;padding:12px 18px;border-radius:16px;pointer-events:none}#msg:empty{display:none}body.busy main{pointer-events:none;opacity:.6}body.mask main{visibility:hidden}button:disabled{opacity:.45}a{color:#236658;text-decoration:underline;word-break:break-all} @media(min-width:580px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-height:680px){.art{width:135px}.gate{margin-top:0}}
+.pick{background:#fff;border:1px solid #dedfd5;border-radius:14px;overflow:hidden}.pick button{font-size:14px;text-align:left;justify-content:flex-start}.pick .where{display:flex;width:100%;background:#e5efe6;border-radius:0}.pick input[type=search]{border:0;padding:10px 0;outline:none}.pick .line{padding:0 10px}.pick .line button{padding:5px}.choices{max-height:min(33vh,290px);overflow:auto;overscroll-behavior:contain}.choices button{width:100%;border-top:1px solid #eeeee7;border-radius:0}.choices small{display:block}.choices button:active,.picked{background:#edf5ed}.hint{padding:6px 12px;font-size:12px;background:#f6f7f2;color:#63736c}
 </style><main id="app"></main><div id="msg" role="status"></div>
 <script>
 'use strict';
@@ -19,7 +20,7 @@ function commit(rows,del=[]){return new Promise((ok,no)=>{let t=db.transaction('
 async function save(d,add=[],del=[]){let root={salt,...await seal('root',enc.encode(JSON.stringify(d)))};await commit([['root',root],...add],del);data=d}
 function say(s){clearTimeout(toast);$('msg').textContent=s;if(s)toast=setTimeout(()=>say(''),4500)}
 function draw(s){observer.disconnect();epoch++;urls.forEach(u=>URL.revokeObjectURL(u));urls=[];editing=false;files=[];app.innerHTML=s;scrollTo(0,0)}
-function gate(has){key=data=salt=null;folder=q=current='';filter='all';draw('<section class="gate">'+art+'<h1>木の葉ノート</h1><p class="muted">好きなものも，小さな思い出も，ここに。</p><form class="card" id="gate"><b>'+ic('lock')+(has?'　ノートを開く':'　自分だけのノートを作る')+'</b><label for="pass">合言葉</label><input type="password" id="pass" autocomplete="'+(has?'current':'new')+'-password" required placeholder="'+(has?'合言葉を入力':'4文字以上（数字だけでも可）')+'">'+(has?'':'<label for="again">もう一度入力</label><input id="again" type="password" autocomplete="new-password" required><p class="muted">合言葉は再発行できません。忘れないように保管してください。</p>')+'<button class="primary">'+(has?'ロック解除':'ノートを作る')+'</button></form><small>このブラウザだけに暗号化して保存します。<br>端末の変更やデータ消去に備えてバックアップを。</small>'+(has?'':btn('restore','バックアップから復元','','soft')+'<input hidden type="file" id="restore" accept=".json">')+'</section>')}
+function gate(has){choices=[];key=data=salt=null;folder=q=current='';filter='all';draw('<section class="gate">'+art+'<h1>木の葉ノート</h1><p class="muted">好きなものも，小さな思い出も，ここに。</p><form class="card" id="gate"><b>'+ic('lock')+(has?'　ノートを開く':'　自分だけのノートを作る')+'</b><label for="pass">合言葉</label><input type="password" id="pass" autocomplete="'+(has?'current':'new')+'-password" required placeholder="'+(has?'合言葉を入力':'4文字以上（数字だけでも可）')+'">'+(has?'':'<label for="again">もう一度入力</label><input id="again" type="password" autocomplete="new-password" required><p class="muted">合言葉は再発行できません。忘れないように保管してください。</p>')+'<button class="primary">'+(has?'ロック解除':'ノートを作る')+'</button></form><small>このブラウザだけに暗号化して保存します。<br>端末の変更やデータ消去に備えてバックアップを。</small>'+(has?'':btn('restore','バックアップから復元','','soft')+'<input hidden type="file" id="restore" accept=".json">')+'</section>')}
 function init(){let d={folders:[],notes:[]};for(let [name,icon,...kids] of [['大切なこと','book','ずっと覚えておく','話したいこと','話したこと'],['好み・興味','heart','好き','苦手・嫌い','楽しいこと','あまり興味がない'],['行きたい・やりたい','pin','行きたい場所','やりたいこと','叶ったこと'],['プレゼント','gift','あげた','もらった','候補'],['手紙・写真','mail','もらった手紙','写真・思い出'],['未整理','folder']]){let id=uid();d.folders.push({id,name,icon,parent:''});for(let name of kids)d.folders.push({name,id:uid(),parent:id,icon:'folder'})}return d}
 const find=id=>data.folders.find(f=>f.id===id),note=id=>data.notes.find(f=>f.id===id),chain=id=>{let a=[];while(id){let f=find(id);a.unshift(f);id=f.parent}return a},path=id=>chain(id).map(f=>f.name).join(' › '),under=(id,p)=>!p||chain(id).some(f=>f.id===p),kids=id=>data.folders.filter(f=>f.parent===id),norm=s=>s.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96)),head=(name='木の葉ノート')=>'<header><div class="line">'+(name==='木の葉ノート'?ic('leaf'):btn('home','','back','','','一覧へ'))+'<b class="brand">'+name+'</b></div><div>'+btn('settings','','gear','','','設定・取り込み')+btn('lock','','lock','','','ロック')+'</div></header>'
 function home(){draw(head()+'<a href="../hub/">⌂ くらしの棚</a>'+'<div class="search">'+ic('search')+'<input id="q" type="search" placeholder="すべてのメモ・タグ・場所を検索" value="'+esc(q)+'"></div><div id="results"></div>'+btn('new','メモを書く','plus','primary float'));render()}
@@ -33,8 +34,66 @@ if(!list.length)s+='<div class="card muted">'+(q?'該当するメモがありま
 $('results').innerHTML=s+list.map(n=>{let start=q?Math.max(0,norm(n.body).indexOf(words[0])-22):0,a=n.files.find(a=>a.type.startsWith('image/'));return '<article class="card note"><button class="grow" data-a="view" data-id="'+n.id+'">'+(a?'<img class="pic" loading="lazy" alt="" data-photo="'+a.id+'">':'')+'<small>'+esc(path(n.folder))+'</small><br><b>'+esc(n.title)+'</b><span class="clip">'+(start?'…':'')+esc(n.body.slice(start,start+170))+'</span><small>'+esc(n.date+'　'+n.tags)+(n.files.length?'　添付 '+n.files.length:'')+'</small></button>'+(n.trash?'':btn('star','','star',n.star?'star':'',n.id,'大切に追加・解除'))+'</article>'}).join('');photos()}
 let observer=new IntersectionObserver(es=>es.forEach(async e=>{if(!e.isIntersecting)return;let el=e.target;observer.unobserve(el);try{let id=el.dataset.photo,b=await unseal(id,await get(id));if(!el.isConnected)return;let u=URL.createObjectURL(new Blob([b]));urls.push(u);el.src=u}catch{el.alt='読込失敗'}}))
 function photos(){document.querySelectorAll('[data-photo]').forEach(el=>observer.observe(el))}
-function options(sel,skip){function branch(p){return kids(p).filter(f=>f.id!==skip).map(f=>'<option value="'+f.id+'" '+(sel===f.id?'selected':'')+'>'+esc(path(f.id))+'</option>'+branch(f.id)).join('')}return branch('')}
-function folderForm(id){let f=find(id);draw(head('フォルダ')+'<label>名前</label><input id="name" value="'+esc(f?.name)+'"><label>置き場所</label><select id="parent"><option value="">ホーム</option>'+options(f?.parent??folder,id)+'</select><p></p>'+btn('saveFolder','保存','','primary wide',id)+(id?btn('removeFolder','空のフォルダを削除','','danger wide',id):''));editing=true}
+const groups=[
+'プレゼント ギフト 贈り物 贈物 お祝い 誕生日 クリスマス 記念日 お返し gift',
+'あげた 贈った 渡した あげる プレゼントした 買ってあげた',
+'もらった 貰った いただいた 頂いた くれた 受け取った もらう',
+'候補 欲しい ほしい あげたい 贈りたい 渡したい 買いたい',
+'手紙 てがみ レター はがき メッセージ',
+'写真 しゃしん フォト 画像 アルバム 思い出 おもいで',
+'行きたい いきたい 行ってみたい 行き先 おでかけ 旅行 デート',
+'やりたい したいこと してみたい 体験',
+'叶った かなった 行った やった 達成',
+'苦手 にがて 嫌い きらい 好きじゃない',
+'好き すき 好物 お気に入り 大好き',
+'楽しい たのしい 楽しかった 面白い',
+'興味がない 興味ない 興味なし 関心がない',
+'大切 大事 重要 覚えて 忘れない 忘れたくない',
+'話したい 伝えたい 相談したい 聞きたい',
+'話したこと 話し合った 伝えた',
+'ご飯 ごはん 食事 食べ物 料理 グルメ レシピ',
+'未整理 未分類 あとで 振り分け前'
+].map(g=>g.split(' ').map(norm))
+function rankFolders(rows,query){
+ let input=norm(query).trim(),words=input.split(/[\s、。・,]+/).filter(Boolean)
+ if(/あげたい|渡したい|贈りたい/.test(input))words=words.map(w=>w.replace(/あげたい|渡したい|贈りたい/g,'候補'))
+ let keys=groups.filter(g=>g.some(w=>input.includes(w))&&!(g[0]==='あげた'&&input.includes('あげたい'))&&!(g[0]==='好き'&&input.includes('好きじゃない')))
+ return rows.map(row=>{
+ let name=norm(row.name),full=norm(row.full),score=0
+ for(let w of words){
+ if(name===w)score+=130
+ else if(name.includes(w))score+=80
+ else if(full.includes(w))score+=55
+ else if(name.length>1&&w.includes(name))score+=45
+ else if(w.length>=3&&Array.from(w).some((_,i)=>i+2<=w.length&&name.includes(w.slice(i,i+2))))score+=6
+ }
+ for(let g of keys)score+=g.some(w=>name.includes(w))?38:g.some(w=>full.includes(w))?23:0
+ if(score&&row.parent&&keys.some(g=>g.some(w=>name.includes(w))))score+=3
+ return {...row,score}
+ }).filter(r=>r.score).sort((a,b)=>b.score-a.score||b.time-a.time)
+}
+let choices=[]
+function picker(field,sel,skip){
+ let times=new Map()
+ for(let n of data.notes)if(!n.trash)times.set(n.folder,Math.max(n.time,times.get(n.folder)||0))
+ choices=data.folders.filter(f=>!skip||!under(f.id,skip)).map(f=>({...f,full:path(f.id),time:times.get(f.id)||0}))
+ if(field==='parent')choices.unshift({id:'',name:'ホーム',full:'ホーム',time:0})
+ sel=sel??choices[0].id
+ return '<div class="pick" id="picker" data-field="'+field+'"><input type="hidden" id="'+field+'" value="'+esc(sel)+'"><button type="button" class="where" data-a="chooseOpen">'+ic('folder')+'<span class="grow" id="chosen">'+esc(path(sel)||'ホーム')+'</span><small>変更</small></button><div class="line">'+ic('search')+'<input type="search" id="place" autocomplete="off" aria-label="フォルダを探す" placeholder="例：もらったプレゼント">'+btn('chooseOpen','一覧')+'</div><div id="matches" hidden></div></div>'
+}
+function suggest(all=false){
+ let box=$('matches'),input=$('place').value.trim(),recent=choices.filter(r=>r.time).sort((a,b)=>b.time-a.time)
+ let hint=$('body')?[$('title').value,$('body').value.slice(0,1000),$('tags').value].join(' '):'',suggested=!input&&hint.trim()?rankFolders(choices,hint).slice(0,3):[]
+ let rows=input?rankFolders(choices,input):Array.from(new Set([...suggested.map(r=>choices.find(c=>c.id===r.id)),...recent,...choices]))
+ let selected=$($('picker').dataset.field).value
+ box.hidden=false
+ box.innerHTML='<div class="hint">'+(input?rows.length?'候補 '+rows.length+'件 ・ タップで選択':'候補がありません。短い言葉で検索してください。':suggested.length?'本文などからの候補・最近使った順':recent.length?'最近使った順':'フォルダ一覧')+'</div><div class="choices">'+rows.slice(0,all?rows.length:8).map(r=>'<button type="button" class="'+(selected===r.id?'picked':'')+'" data-a="choose" data-id="'+esc(r.id)+'">'+ic('folder')+'<span class="grow">'+esc(r.name)+(r.parent?'<small>'+esc(path(r.parent))+'</small>':'')+'</span>'+(selected===r.id?'✓':'')+'</button>').join('')+(!all&&rows.length>8?btn('morePlaces','残りの候補も表示'):'')+'</div>'+btn('closePlaces','閉じる')
+}
+function closePlaces(){$('place').value='';$('matches').hidden=true;$('matches').innerHTML=''}
+app.addEventListener('focusin',e=>{if(e.target.id==='place')suggest()})
+app.addEventListener('keydown',e=>{if(e.target.id==='place'&&!e.isComposing&&e.key==='Enter'){e.preventDefault();e.target.blur()}})
+
+function folderForm(id){let f=find(id);draw(head('フォルダ')+'<label>名前</label><input id="name" value="'+esc(f?.name)+'"><label>置き場所</label>'+picker('parent',f?.parent??folder,id)+'<p></p>'+btn('saveFolder','保存','','primary wide',id)+(id?btn('removeFolder','空のフォルダを削除','','danger wide',id):''));editing=true}
 function highlight(){
 if(!q.trim())return
 let w=norm(q.trim()).split(/\s+/)[0],paper=document.querySelector('.paper'),walker=document.createTreeWalker(paper,NodeFilter.SHOW_TEXT),nodes=[],i=0
@@ -66,7 +125,7 @@ async function relatedNotes(n,box){
  if(box.childElementCount)box.prepend('関連する記録')
 }
 function view(id){let n=note(id);current=id;draw(head('メモ')+'<p></p><div class="card"><div class="row">'+btn('go',path(n.folder),'folder','',n.folder)+(n.trash?'':btn('starView','','star',n.star?'star':'',id,'大切に追加・解除'))+'</div><h1>'+esc(n.title)+'</h1><small>'+esc(n.date+'　'+n.tags)+'</small><p class="paper">'+esc(n.body).replace(/https?:\/\/[^\s<>"）)]+/g,u=>'<a target="_blank" rel="noopener noreferrer" href="'+u+'">'+u+'</a>')+'</p><div id="relatedNotes"></div>'+n.files.map(a=>(a.type.startsWith('image/')?'<img data-photo="'+a.id+'" class="photo" alt="">':'')+btn('file',a.name+' ↓','','soft wide',a.id)).join('')+'</div><div class="line foot">'+(n.trash?btn('purge','完全削除','','danger',id)+btn('trash','元に戻す','','primary grow',id):btn('trash','ごみ箱へ','','danger',id)+btn('edit','編集・移動','edit','primary grow',id))+'</div>');photos();highlight();relatedNotes(n,$("relatedNotes"))}
-function edit(id){let n=note(id);current=id;draw(head(id?'メモの編集':'新しいメモ')+'<label>タイトル（省略可）</label><input id="title" placeholder="本文の先頭を使います" value="'+esc(n?.title)+'"><label>メモ</label><textarea id="body" placeholder="覚えておきたいこと…" spellcheck="false"></textarea><label>フォルダ</label><select id="dest">'+options(n?.folder||folder||data.folders.find(x=>x.name==='未整理')?.id)+'</select><div class="line"><div class="grow"><label>日付</label><input type="date" id="date" value="'+esc(n?.date??day())+'"></div><div class="grow"><label>タグ・場所など</label><input id="tags" placeholder="誕生日 横浜" value="'+esc(n?.tags)+'"></div></div><label><input type="checkbox" style="width:auto" id="favorite" '+(n?.star?'checked':'')+'>　★ 大切なメモ</label><div id="files"></div><input hidden type="file" id="add" multiple accept="image/*,application/pdf">'+btn('attach','写真・手紙・PDFを追加','plus','soft wide')+'<div class="line foot">'+btn('cancel','キャンセル')+btn('save','保存','','primary grow')+'</div>');editing=true;files=[...(n?.files||[])];$('body').value=n?.body||'';showFiles();if(!id)$('body').focus()}
+function edit(id){let n=note(id);current=id;draw(head(id?'メモの編集':'新しいメモ')+'<label>タイトル（省略可）</label><input id="title" placeholder="本文の先頭を使います" value="'+esc(n?.title)+'"><label>メモ</label><textarea id="body" placeholder="覚えておきたいこと…" spellcheck="false"></textarea><label>フォルダ</label>'+picker('dest',n?.folder||folder||data.folders.find(x=>x.name==='未整理')?.id)+'<div class="line"><div class="grow"><label>日付</label><input type="date" id="date" value="'+esc(n?.date??day())+'"></div><div class="grow"><label>タグ・場所など</label><input id="tags" placeholder="誕生日 横浜" value="'+esc(n?.tags)+'"></div></div><label><input type="checkbox" style="width:auto" id="favorite" '+(n?.star?'checked':'')+'>　★ 大切なメモ</label><div id="files"></div><input hidden type="file" id="add" multiple accept="image/*,application/pdf">'+btn('attach','写真・手紙・PDFを追加','plus','soft wide')+'<div class="line foot">'+btn('cancel','キャンセル')+btn('save','保存','','primary grow')+'</div>');editing=true;files=[...(n?.files||[])];$('body').value=n?.body||'';showFiles();if(!id)$('body').focus()}
 function showFiles(){$('files').innerHTML=files.map((a,i)=>'<div class="row">'+esc(a.name)+btn('detach','外す','','danger',i)+'</div>').join('')}
 async function storeNote(){let old=note(current),body=$('body').value,title=$('title').value.trim()||body.trim().split('\n')[0].slice(0,42)||files[0]?.name;if(!title)return say('本文，タイトル，写真のいずれかを追加してください');let n={id:current||uid(),title,body,date:$('date').value,tags:$('tags').value,star:$('favorite').checked,folder:$('dest').value,time:Date.now(),files:[]},add=[]
 for(let a of files){if(a instanceof File){let id=uid();add.push([id,await seal(id,await a.arrayBuffer())]);n.files.push({id,name:a.name,type:a.type})}else n.files.push(a)}
@@ -82,7 +141,12 @@ if(!count)return say('すべて取り込み済みです');if(confirm(count+'件�
 async function action(a,id){let n=note(id)
 if(a==='lock'){if(!editing||confirm('未保存の変更を破棄してロックしますか？'))gate(true);return}
 if(editing&&['settings','home','cancel'].includes(a)&&!confirm('編集をやめますか？'))return
+if(['save','saveFolder'].includes(a)&&$('place').value.trim()){say('候補をタップして保存先を選ぶか，検索を閉じてください');$('place').focus();return}
 switch(a){
+case 'chooseOpen':$('place').value='';suggest(true);break
+case 'morePlaces':suggest(true);break
+case 'closePlaces':closePlaces();break
+case 'choose':$($('picker').dataset.field).value=id;$('chosen').textContent=path(id)||'ホーム';closePlaces();break
 case 'home':case 'cancel':home();break
 case 'go':folder=id;q='';filter='all';home();break
 case 'filter':filter=id;render();break
@@ -104,8 +168,8 @@ case 'import':$('zip').click();break
 case 'restore':if(!$('pass').value){$('pass').focus();say('上の合言葉欄に元の合言葉を入力してください')}else $('restore').click();break
 }}
 async function run(fn){if(busy)return;busy=true;document.body.classList.add('busy');app.inert=true;try{await fn()}catch(e){say(e.name==='OperationError'?'合言葉が違うか，データが破損しています':e.message||'処理に失敗しました')}finally{busy=false;document.body.classList.remove('busy');app.inert=false;reset()}}
-app.onclick=e=>{let b=e.target.closest('[data-a]');if(!b)return;let {a,id}=b.dataset;if(['attach','import','restore','new','edit','folder'].includes(a))action(a,id);else run(()=>action(a,id))}
-app.oninput=e=>{if(e.target.id==='q'){q=e.target.value;render()}}
+app.onclick=e=>{let b=e.target.closest('[data-a]');if(!b)return;let {a,id}=b.dataset;if(['chooseOpen','choose','closePlaces','morePlaces','attach','import','restore','new','edit','folder'].includes(a))action(a,id);else run(()=>action(a,id))}
+app.oninput=e=>{if(e.target.id==='place')suggest();if(e.target.id==='q'){q=e.target.value;render()}}
 app.onchange=e=>{let el=e.target,f=el.files?.[0];if(!f)return;if(el.id==='add'){files.push(...el.files);showFiles()}else run(()=>el.id==='zip'?migrate(f):restore(f));el.value=''}
 function validPass(p){return Array.from(p).length>=4}
 async function changePass(){
