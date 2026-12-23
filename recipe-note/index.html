@@ -727,10 +727,10 @@ async function htmlRecipe(input){
 
 
 /* Chat recipe links, v1: #recipe=g1.<base64url(gzip(UTF-8 JSON))>
-   JSON is {format:"gohan-note",version:1,recipes:[one recipe with one general variant]}.
+   JSON is {format:"gohan-note",version:1,recipes:[1–20 recipes, each with one general variant]}.
    No private data, IDs, or images as binary; links are decoded locally and never auto-saved.
    Also accept j1.<base64url(UTF-8 JSON)> for browsers without gzip support. */
-const LINK_LIMIT=24000,LINK_JSON_LIMIT=96000;
+const LINK_LIMIT=24000,LINK_JSON_LIMIT=96000,LINK_RECIPE_LIMIT=20;
 function recipeLinkToken(raw){
  const t=String(raw||'').trim();
  if(t.startsWith('#recipe='))return t.slice(8);
@@ -754,8 +754,11 @@ async function decodeRecipeLink(token){
 }
 function sanitizeRecipeLink(data){
  const fail=()=>{throw Error('レシピの形式が正しくありません。')};
- if(!data||data.format!=='gohan-note'||data.version!==1||!Array.isArray(data.recipes)||data.recipes.length!==1)fail();
- const item=data.recipes[0];
+ if(!data||data.format!=='gohan-note'||data.version!==1||!Array.isArray(data.recipes)||!data.recipes.length||data.recipes.length>LINK_RECIPE_LIMIT)fail();
+ return data.recipes.map(sanitizeRecipeLinkItem);
+}
+function sanitizeRecipeLinkItem(item){
+ const fail=()=>{throw Error('レシピの形式が正しくありません。')};
  if(!item||!Array.isArray(item.variants)||item.variants.length!==1||item.variants[0]?.scope!=='general')fail();
  const v=item.variants[0];
  const str=(x,max=3000)=>{if(x===undefined||x===null)return '';if(typeof x!=='string'||x.length>max)fail();return x.trim()};
@@ -775,10 +778,10 @@ function sanitizeRecipeLink(data){
  vv.source=out.source;vv.sourceName=out.sourceName;
  return out;
 }
-let pendingLinkRecipe=null,pendingLinkURL='',pendingLinkHash='';
+let pendingLinkRecipe=null,pendingLinkBatch=null,pendingLinkURL='',pendingLinkHash='';
 function clearPendingRecipeLink(){
  const hash=pendingLinkHash;
- pendingLinkRecipe=null;pendingLinkURL='';pendingLinkHash='';
+ pendingLinkRecipe=null;pendingLinkBatch=null;pendingLinkURL='';pendingLinkHash='';
  if(hash&&location.hash===hash){try{history.replaceState(null,'',location.pathname+location.search)}catch{}}
 }
 function makeRecipeTransferURL(token){
@@ -792,9 +795,18 @@ async function copyRecipeTransferLink(){
  try{await navigator.clipboard.writeText(pendingLinkURL);toast('コピーしました。Braveのアドレス欄に貼り付けてください。')}
  catch{const box=$('#link-copy-fallback');box.open=true;const input=$('#link-copy-value');input.focus();input.select();input.setSelectionRange(0,input.value.length);toast('リンクを長押ししてコピーし、Braveに貼り付けてください。')}
 }
+function braveRecipeLinkControls(){return '<div class="soft" style="margin-top:12px"><strong>Braveに保存したい場合</strong><p class="help">ブラウザによってレシピの保存先が異なります。Braveで普段使っている場合は、先に開き直してください。すでにBraveなら下の確認・編集へ進んでください。</p><div class="row"><button onclick="openRecipeInBrave()">Braveで開く ↗</button><button onclick="copyRecipeTransferLink()">取込リンクをコピー</button></div><details id="link-copy-fallback"><summary>開けない場合：Braveに貼り付ける</summary><textarea id="link-copy-value" readonly aria-label="取込リンク" style="width:100%;min-height:68px">'+esc(pendingLinkURL)+'</textarea><p class="help">リンクをコピーし、Braveのアドレス欄に貼り付けて開いてください。</p></details></div>';}
+function findLinkMatches(incoming){
+ const title=x=>x.title.trim().normalize('NFKC')===incoming.title.trim().normalize('NFKC');
+ const canonical=x=>{try{const u=new URL(x);return u.origin+u.pathname.replace(/\/$/,'')}catch{return ''}};
+ const source=canonical(incoming.source);
+ const sameSource=x=>!!source&&x.variants.some(v=>v.scope==='general'&&canonical(v.source||x.source)===source);
+ const matches=recipes.filter(x=>sameSource(x)||title(x));
+ return {matches,existing:matches.filter(sameSource)};
+}
 function linkImportDialog(incoming,token,fromHash){
  if(shared){toast('通常のごはんの手帖で取り込んでください。');return}
- pendingLinkRecipe=incoming;
+ pendingLinkRecipe=incoming;pendingLinkBatch=null;
  pendingLinkURL=makeRecipeTransferURL(token);
  pendingLinkHash=fromHash?location.hash:'';
  const matchTitle=x=>x.title.trim().normalize('NFKC')===incoming.title.trim().normalize('NFKC');
@@ -809,7 +821,7 @@ function linkImportDialog(incoming,token,fromHash){
   (matching.length?'<div class="soft">同じ料理名または出典のレシピがあります。追加先を確認してください。既存の一般用・わが家用は上書きせず、別の一般用として追加します。</div>':'')+
   '<div class="field"><label for="link-target">追加先</label><select id="link-target"><option value="">新しいレシピ</option>'+recipes.map(r=>'<option value="'+esc(r.id)+'" '+(r.id===selected?'selected':'')+'>'+esc(r.title)+'</option>').join('')+'</select></div>'+
   (incoming.photo||v.steps.some(s=>s.photo)?'<p class="help">写真は外部URLです。画像の保存元に依存します。必要に応じて端末の写真に差し替えてください。</p>':'')+
-  '<div class="soft" style="margin-top:12px"><strong>Braveに保存したい場合</strong><p class="help">ブラウザによってレシピの保存先が異なります。Braveで普段使っている場合は、先に開き直してください。すでにBraveなら下の確認・編集へ進んでください。</p><div class="row"><button onclick="openRecipeInBrave()">Braveで開く ↗</button><button onclick="copyRecipeTransferLink()">取込リンクをコピー</button></div><details id="link-copy-fallback"><summary>開けない場合：Braveに貼り付ける</summary><textarea id="link-copy-value" readonly aria-label="取込リンク" style="width:100%;min-height:68px">'+esc(pendingLinkURL)+'</textarea><p class="help">リンクをコピーし、Braveのアドレス欄に貼り付けて開いてください。</p></details></div>'+
+  braveRecipeLinkControls()+
   '<p class="help">内容の確認画面を開きます。「保存する」までは登録されません。</p><button class="primary" onclick="confirmRecipeLink()">一般用の確認・編集へ</button>');
 }
 function confirmRecipeLink(){
@@ -819,6 +831,60 @@ function confirmRecipeLink(){
  clearPendingRecipeLink();
  prepareImported(incoming,target);
 }
+
+function recipeBatchDialog(incoming,token,fromHash){
+ if(shared)return;
+ pendingLinkRecipe=null;pendingLinkBatch=incoming;
+ pendingLinkURL=makeRecipeTransferURL(token);pendingLinkHash=fromHash?location.hash:'';
+ if($('#modal').open)closeModal();
+ const cards=incoming.map((r,i)=>{
+  const v=r.variants[0],{matches,existing}=findLinkMatches(r),selected=matches.length===1?matches[0].id:'';
+  return '<section class="panel" style="margin:10px 0;padding:12px"><label class="check"><input type="checkbox" data-batch-include="'+i+'" '+(existing.length?'':'checked')+' onchange="updateBatchCount()"><strong>'+esc(r.title)+'</strong></label><p class="help">'+esc(v.amount+v.unit)+' ／ 約'+total(v)+'分 ／ 材料'+v.ingredients.length+'件・工程'+v.steps.length+'件'+(r.sourceName?' ／ '+esc(r.sourceName):'')+'</p>'+
+   (existing.length?'<p class="help">同じ出典の一般用が登録済みのため、初期状態では除外しています。追加したい場合はチェックしてください。</p>':matches.length?'<p class="help">同じ料理名があります。追加先を確認してください。</p>':'')+
+   '<div class="field"><label for="batch-target-'+i+'">追加先</label><select id="batch-target-'+i+'"><option value="">新しい料理</option>'+recipes.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===selected?'selected':'')+'>'+esc(x.title)+'</option>').join('')+'</select></div>'+
+   '<details><summary>材料・工程を確認</summary><p class="help">'+v.ingredients.map(x=>esc(x.name+' '+x.qty+' '+x.unit)).join('、')+'</p><ol>'+v.steps.map(x=>'<li><strong>'+esc(x.title)+'</strong> '+esc(x.detail)+'</li>').join('')+'</ol></details></section>';
+ }).join('');
+ modal(titleBar('レシピをまとめて取り込む')+'<p>'+incoming.length+'件のレシピを一般用として追加できます。既存の一般用・わが家用は置き換えません。</p>'+
+  '<div class="row"><button class="small" onclick="setBatchSelection(true)">すべて選択</button><button class="small" onclick="setBatchSelection(false)">選択解除</button></div>'+cards+
+  (incoming.some(r=>r.photo||r.variants[0].steps.some(x=>x.photo))?'<p class="help">写真は外部URLです。元サイトに依存します。</p>':'')+
+  braveRecipeLinkControls()+
+  '<p class="help">保存後に個別のレシピを編集できます。</p><button class="primary" id="batch-save" onclick="saveRecipeBatch()">選択したレシピをまとめて保存</button>');
+ updateBatchCount();
+}
+function updateBatchCount(){
+ const count=document.querySelectorAll('[data-batch-include]:checked').length,b=$('#batch-save');
+ if(b){b.disabled=!count;b.textContent=count+'件をまとめて保存'}
+}
+function setBatchSelection(selected){document.querySelectorAll('[data-batch-include]').forEach(x=>x.checked=selected);updateBatchCount()}
+function buildRecipeBatch(existing,items,choices,now){
+ const next=clone(existing);
+ for(const {index,target} of choices){
+  const item=clone(items[index]);
+  if(!item)throw Error('取込対象が見つかりません。');
+  item.variants[0].source=item.source;item.variants[0].sourceName=item.sourceName;item.updated=now;
+  if(!target){next.push(item);continue}
+  const at=next.findIndex(r=>r.id===target);
+  if(at<0)throw Error('追加先が見つかりません。開き直してください。');
+  next[at]=generalImportDraft(next[at],item);next[at].updated=now;
+ }
+ return next;
+}
+function saveRecipeBatch(){
+ if(!pendingLinkBatch)return;
+ const choices=Array.from(document.querySelectorAll('[data-batch-include]:checked'),x=>({index:Number(x.dataset.batchInclude),target:$('#batch-target-'+x.dataset.batchInclude).value}));
+ if(!choices.length)return;
+ if(draft&&$('#etitle')&&!confirm('今の未保存の編集を破棄して取り込みますか？'))return;
+ try{
+  const stored=localStorage.getItem(KEY);
+  if(stored!==null&&JSON.stringify(JSON.parse(stored))!==JSON.stringify(recipes))throw Error('別のタブでレシピが変更されました。取込リンクを開き直してください。');
+  const next=buildRecipeBatch(recipes,pendingLinkBatch,choices,new Date().toISOString());
+  // One atomic storage write: quota failure leaves all existing data intact.
+  localStorage.setItem(KEY,JSON.stringify(next));recipes=next;
+ }catch(e){toast('保存できませんでした。既存データは保持されています。'+(/^[\u3000-\u9fff]/.test(e.message)?e.message:'保存容量などを確認してください。'));return}
+ clearPendingRecipeLink();closeModal();filter='すべて';query='';home();
+ toast(choices.length+'件のレシピを保存しました。');
+}
+
 async function openRecipeLink(raw,fromHash=false){
  if(shared)return;
  try{
@@ -826,10 +892,10 @@ async function openRecipeLink(raw,fromHash=false){
   if(!token)throw Error('ごはんの手帖の取込リンクを貼り付けてください。');
   const incoming=await decodeRecipeLink(token);
   if(fromHash&&location.hash!==raw)return;
-  linkImportDialog(incoming,token,fromHash);
+  if(incoming.length===1)linkImportDialog(incoming[0],token,fromHash);else recipeBatchDialog(incoming,token,fromHash);
  }catch(e){toast('取り込めませんでした。'+(/^[\u3000-\u9fff]/.test(e.message)?e.message:'リンクの形式を確認してください。'));if(fromHash&&location.hash===raw){try{history.replaceState(null,'',location.pathname+location.search)}catch{}}}
 }
-$('#modal').addEventListener('close',()=>{if(!$('#modal').open&&pendingLinkRecipe)clearPendingRecipeLink()});
+$('#modal').addEventListener('close',()=>{if(!$('#modal').open&&(pendingLinkRecipe||pendingLinkBatch))clearPendingRecipeLink()});
 function recipeLinkPasteDialog(){
  if($('#modal').open)closeModal();
  modal(titleBar('取込リンクを貼り付ける')+'<p>チャットで受け取った「ごはんの手帖」の取込リンクを貼り付けてください。</p>'+field('recipe-link-paste','取込リンク','','textarea')+'<button class="primary" onclick="openRecipeLink($(\'#recipe-link-paste\').value)">内容を確認</button>');
