@@ -535,7 +535,7 @@ async function portableBackup(){const data={format:'gohan-note',version:2,export
  return validateBackup(data);
 }
 async function exportAll(){try{const data=await portableBackup();download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'gohan-note-full-'+new Date().toISOString().slice(0,10)+'.json');toast('写真本体を含むバックアップを保存しました')}catch(e){toast(e.message)}}
-function backupDialog(){modal(titleBar('バックアップ・移行')+`<p>写真・一般用／わが家用・分量の分岐・記録・出典・並び順をJSONに保存します．保存先はこのブラウザ内です．</p><div class="warning">完全バックアップは自分用です．他人へ渡す場合はレシピの共有を使ってください．</div><p><button class="primary" onclick="exportAll()">現在の全データを保存</button></p><p class="help">先に上のボタンでバックアップを保存してから読み込めます．元サイトで取得した旧形式JSONにも対応します．</p><div class="field"><label for="restore-mode">読み込み方法</label><select id="restore-mode"><option value="replace">完全復元（ID・順番・関連を保持して置換）</option><option value="append">コピーとして追加（既存データを残す）</option></select></div><input type="file" accept=".json,application/json" aria-label="移行JSONを選ぶ" onchange="importFile(this)"><p class="help">元サイト→保存・取込→バックアップ保存→このページで読み込み．URLが変わると端末内データは自動移動しません．写真の外部URLは取得可能な場合だけ実体化できます．外部の出典・検索リンクはリンク先の継続に依存します．このアプリには保存済みPDFの管理機能はありません．</p>`)}
+function backupDialog(){modal(titleBar('バックアップ・移行')+`<p><button onclick="recipeLinkPasteDialog()">チャットの取込リンクを貼り付ける</button></p><p>写真・一般用／わが家用・分量の分岐・記録・出典・並び順をJSONに保存します．保存先はこのブラウザ内です．</p><div class="warning">完全バックアップは自分用です．他人へ渡す場合はレシピの共有を使ってください．</div><p><button class="primary" onclick="exportAll()">現在の全データを保存</button></p><p class="help">先に上のボタンでバックアップを保存してから読み込めます．元サイトで取得した旧形式JSONにも対応します．</p><div class="field"><label for="restore-mode">読み込み方法</label><select id="restore-mode"><option value="replace">完全復元（ID・順番・関連を保持して置換）</option><option value="append">コピーとして追加（既存データを残す）</option></select></div><input type="file" accept=".json,application/json" aria-label="移行JSONを選ぶ" onchange="importFile(this)"><p class="help">元サイト→保存・取込→バックアップ保存→このページで読み込み．URLが変わると端末内データは自動移動しません．写真の外部URLは取得可能な場合だけ実体化できます．外部の出典・検索リンクはリンク先の継続に依存します．このアプリには保存済みPDFの管理機能はありません．</p>`)}
 function copyForAppend(rows){return rows.map(r=>{r=clone(r);r.id=uid();const map=new Map(r.variants.map(v=>[v.id,uid()]));r.variants.forEach(v=>{v.id=map.get(v.id);if(v.parentId)v.parentId=map.get(v.parentId)});r.logs.forEach(l=>{if(l.variantId)l.variantId=map.get(l.variantId)});return r})}
 async function importFile(input){try{const f=input.files[0];if(!f)return;if(f.size>50*1024*1024)throw Error('50MB以内のJSONを選んでください');const data=validateBackup(JSON.parse(await f.text()));const replace=$('#restore-mode')?.value!=='append';if(!confirm(`${data.recipes.length}件を${replace?'完全復元':'追加'}します．${replace?'現在のデータは置換されます．先にバックアップを保存してください．':''}続けますか？`))return;
  const next=replace?data.recipes:[...recipes,...copyForAppend(data.recipes)];
@@ -553,7 +553,7 @@ function quickNames(){modal(titleBar('名前だけ，まとめてメモ')+'<p>1�
 function saveNames(){const names=$('#quick-names').value.split(/\r?\n/).map(t=>t.trim()).filter(Boolean);if(!names.length)return toast('料理名を入力してください');const known=new Set(recipes.map(r=>r.title.trim()));const add=[];for(const title of names){if(!known.has(title)){add.push(blankRecipe(title));known.add(title)}}if(!add.length)return toast('すべて保存済みの名前です');const before=recipes;recipes=recipes.concat(add);if(!persist()){recipes=before;return}closeModal();filter='すべて';query='';home();toast(add.length+'件の名前を保存しました')}
 function urlImport(target=null){
  modal(titleBar('一般用に取り込む')+`<div class="field"><label for="import-target">追加先</label><select id="import-target"><option value="">新しいレシピ</option>${recipes.map(r=>`<option value="${r.id}" ${r.id===target?'selected':''}>${esc(r.title)}</option>`).join('')}</select></div>`+
- field('recipe-url','元のレシピURL','','url')+'<p class="help">材料・分量・作り方を一般用の編集欄に入れます。すでに書いたレシピには別の一般用の版として追加します。</p><label class="check"><input type="checkbox" id="import-relay" checked>対応サイトの公開URLを Microlink 経由でも取得する</label><p class="help">ブラウザから直接読めないとき，対応サイトの公開ページURLだけを Microlink に送ります。</p><button class="primary" id="fetch-recipe" onclick="fetchRecipe()">URLから取得</button><p class="help" id="import-status" role="status"></p><details id="import-fallback"><summary>HTML・コピーした本文から取り込む</summary>'+field('recipe-paste','ページのHTMLまたは本文','','textarea')+'<button onclick="pasteRecipe()">貼り付けた内容を取り込む</button><div class="field"><label for="recipe-html">保存したページのHTMLファイル</label><input id="recipe-html" type="file" accept=".html,.htm,text/html" onchange="htmlRecipe(this)"></div></details>');
+ field('recipe-url','元のレシピURL','','url')+'<p class="help">材料・分量・作り方を一般用の編集欄に入れます。すでに書いたレシピには別の一般用の版として追加します。</p><p><button class="small" onclick="recipeLinkPasteDialog()">チャットの取込リンクを貼り付ける</button></p><label class="check"><input type="checkbox" id="import-relay" checked>対応サイトの公開URLを Microlink 経由でも取得する</label><p class="help">ブラウザから直接読めないとき，対応サイトの公開ページURLだけを Microlink に送ります。</p><button class="primary" id="fetch-recipe" onclick="fetchRecipe()">URLから取得</button><p class="help" id="import-status" role="status"></p><details id="import-fallback"><summary>HTML・コピーした本文から取り込む</summary>'+field('recipe-paste','ページのHTMLまたは本文','','textarea')+'<button onclick="pasteRecipe()">貼り付けた内容を取り込む</button><div class="field"><label for="recipe-html">保存したページのHTMLファイル</label><input id="recipe-html" type="file" accept=".html,.htm,text/html" onchange="htmlRecipe(this)"></div></details>');
 }
 function minutesISO(value){
  const m=String(value||'').match(/^PT(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?$/i);
@@ -663,6 +663,7 @@ function generalImportDraft(old,incoming){
   v.name+=' '+suffix;
  }
  for(const f of ['desc','category','tags','source','sourceName'])if(!r[f]&&incoming[f])r[f]=incoming[f];
+ if(!r.photo&&incoming.photo){r.photo=incoming.photo;r.photoNote=incoming.photoNote||''}
  r.variants.push(v);
  return r;
 }
@@ -677,7 +678,9 @@ function prepareImported(incoming,target){
  toast('一般用に入りました。内容を確認して保存してください。');
 }
 async function fetchRecipe(){
- const url=safeURL($('#recipe-url').value.trim());
+ const raw=$('#recipe-url').value.trim();
+ if(recipeLinkToken(raw)){await openRecipeLink(raw);return;}
+ const url=safeURL(raw);
  if(!url)return toast('http/httpsのURLを入力してください');
  const parsed=new URL(url);
  if(parsed.username||parsed.password)return toast('ログイン情報を含まない公開URLを入力してください');
@@ -722,10 +725,100 @@ async function htmlRecipe(input){
  try{const imported=parseRecipePage(await f.text(),url,true);if(input.isConnected&&$('#modal').open)prepareImported(imported,target)}catch(e){toast(e.message)}
 }
 
+
+/* Chat recipe links, v1: #recipe=g1.<base64url(gzip(UTF-8 JSON))>
+   JSON is {format:"gohan-note",version:1,recipes:[one recipe with one general variant]}.
+   No private data, IDs, or images as binary; links are decoded locally and never auto-saved.
+   Also accept j1.<base64url(UTF-8 JSON)> for browsers without gzip support. */
+const LINK_LIMIT=24000,LINK_JSON_LIMIT=96000;
+function recipeLinkToken(raw){
+ const t=String(raw||'').trim();
+ if(t.startsWith('#recipe='))return t.slice(8);
+ if(/^[gj]1\.[A-Za-z0-9_-]+$/.test(t))return t;
+ try{const u=new URL(t);if(u.origin===location.origin&&u.pathname.replace(/\/?$/,'/')===location.pathname.replace(/\/?$/,'/')&&u.hash.startsWith('#recipe='))return u.hash.slice(8)}catch{}
+ return '';
+}
+async function decodeRecipeLink(token){
+ if(token.length>LINK_LIMIT||!(/^[gj]1\.[A-Za-z0-9_-]+$/).test(token))throw Error('取込リンクが壊れているか長すぎます。');
+ const b64=token.slice(3).replace(/-/g,'+').replace(/_/g,'/');
+ let bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+ if(token.startsWith('g1.')){
+  if(typeof DecompressionStream!=='function')throw Error('このブラウザは圧縮リンクに対応していません。JSONで取り込んでください。');
+  const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+  const chunks=[];let size=0;
+  try{for(;;){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;if(size>LINK_JSON_LIMIT)throw Error('レシピ情報が大きすぎます。');chunks.push(value)}}finally{await reader.cancel().catch(()=>{})}
+  bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.byteLength}
+ }
+ if(bytes.length>LINK_JSON_LIMIT)throw Error('レシピ情報が大きすぎます。');
+ return sanitizeRecipeLink(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)));
+}
+function sanitizeRecipeLink(data){
+ const fail=()=>{throw Error('レシピの形式が正しくありません。')};
+ if(!data||data.format!=='gohan-note'||data.version!==1||!Array.isArray(data.recipes)||data.recipes.length!==1)fail();
+ const item=data.recipes[0];
+ if(!item||!Array.isArray(item.variants)||item.variants.length!==1||item.variants[0]?.scope!=='general')fail();
+ const v=item.variants[0];
+ const str=(x,max=3000)=>{if(x===undefined||x===null)return '';if(typeof x!=='string'||x.length>max)fail();return x.trim()};
+ const num=(x,max=100000)=>{if(typeof x!=='number'||!Number.isFinite(x)||x<0||x>max)fail();return x};
+ const url=(x)=>{const t=str(x,2000);if(!t)return '';let u;try{u=new URL(t)}catch{fail()}if(u.protocol!=='https:'||u.username||u.password)fail();return u.href};
+ const title=str(item.title,160);if(!title)fail();
+ const out=blankRecipe(title),vv=out.variants[0];
+ for(const k of ['desc','category','tags','photoNote','sourceName'])out[k]=str(item[k]);
+ out.source=url(item.source);out.photo=url(item.photo);
+ vv.scope='general';vv.name=str(v.name,160)||'元レシピの分量';vv.amount=num(v.amount);if(!vv.amount)fail();
+ vv.unit=str(v.unit,30);if(!vv.unit)fail();
+ vv.active=num(v.active??0,10080);vv.wait=num(v.wait??0,10080);
+ for(const k of ['equipment','prep','done','pitfalls','substitutions','storage','notes'])vv[k]=str(v[k]);
+ if(!Array.isArray(v.ingredients)||!Array.isArray(v.steps)||v.ingredients.length>100||v.steps.length>60||!v.ingredients.length||!v.steps.length)fail();
+ vv.ingredients=v.ingredients.map(i=>{if(!i)fail();const name=str(i.name,160);if(!name)fail();const qty=typeof i.qty==='number'?num(i.qty):str(i.qty,160);return {name,qty,unit:str(i.unit,40),group:str(i.group,160),mode:i.mode==='scale'&&((typeof qty==='number')||(/^\d+(?:\.\d+)?$/.test(qty)))?'scale':'manual'}});
+ vv.steps=v.steps.map(s=>{if(!s)fail();const title=str(s.title,160),detail=str(s.detail);if(!title||!detail)fail();return {title,detail,tip:str(s.tip),minutes:num(s.minutes??0,10080),photo:url(s.photo)}});
+ vv.source=out.source;vv.sourceName=out.sourceName;
+ return out;
+}
+let pendingLinkRecipe=null;
+function linkImportDialog(incoming){
+ if(shared){toast('通常のごはんの手帖で取り込んでください。');return}
+ pendingLinkRecipe=incoming;
+ const matchTitle=x=>x.title.trim().normalize('NFKC')===incoming.title.trim().normalize('NFKC');
+ const canonical=x=>{try{const u=new URL(x);return u.origin+u.pathname.replace(/\/$/,'')}catch{return ''}};
+ const fromSameSource=x=>incoming.source&&[x.source,...x.variants.filter(v=>v.scope==='general').map(v=>v.source)].some(u=>canonical(u)===canonical(incoming.source));
+ const matching=recipes.filter(x=>fromSameSource(x)||matchTitle(x)),selected=matching.length===1?matching[0].id:'';
+ const v=incoming.variants[0];
+ if($('#modal').open)closeModal();
+ modal(titleBar('レシピを取り込む')+
+  '<h3>'+esc(incoming.title)+'</h3><p class="muted">'+esc(v.amount+v.unit)+' ／ 約'+total(v)+'分 ／ 材料'+v.ingredients.length+'件・工程'+v.steps.length+'件</p>'+
+  (incoming.source?'<p class="help">出典：'+esc(incoming.sourceName||incoming.source)+'</p>':'')+
+  (matching.length?'<div class="soft">同じ料理名または出典のレシピがあります。追加先を確認してください。既存の一般用・わが家用は上書きせず、別の一般用として追加します。</div>':'')+
+  '<div class="field"><label for="link-target">追加先</label><select id="link-target"><option value="">新しいレシピ</option>'+recipes.map(r=>'<option value="'+esc(r.id)+'" '+(r.id===selected?'selected':'')+'>'+esc(r.title)+'</option>').join('')+'</select></div>'+
+  (incoming.photo||v.steps.some(s=>s.photo)?'<p class="help">写真は外部URLです。画像の保存元に依存します。必要に応じて端末の写真に差し替えてください。</p>':'')+
+  '<p class="help">内容の確認画面を開きます。「保存する」までは登録されません。</p><button class="primary" onclick="confirmRecipeLink()">一般用の確認・編集へ</button>');
+}
+function confirmRecipeLink(){
+ if(!pendingLinkRecipe)return;
+ const target=$('#link-target').value,incoming=pendingLinkRecipe;
+ if(draft&&$('#etitle')&&!confirm('今の未保存の編集を破棄して、取り込み画面に移りますか？'))return;
+ pendingLinkRecipe=null;
+ prepareImported(incoming,target);
+}
+async function openRecipeLink(raw,fromHash=false){
+ if(shared)return;
+ try{
+  const token=recipeLinkToken(raw);
+  if(!token)throw Error('ごはんの手帖の取込リンクを貼り付けてください。');
+  const incoming=await decodeRecipeLink(token);
+  linkImportDialog(incoming);
+ }catch(e){toast('取り込めませんでした。'+(/^[\u3000-\u9fff]/.test(e.message)?e.message:'リンクの形式を確認してください。'))}
+ finally{if(fromHash&&location.hash===raw){try{history.replaceState(null,'',location.pathname+location.search)}catch{}}}
+}
+function recipeLinkPasteDialog(){
+ if($('#modal').open)closeModal();
+ modal(titleBar('取込リンクを貼り付ける')+'<p>チャットで受け取った「ごはんの手帖」の取込リンクを貼り付けてください。</p>'+field('recipe-link-paste','取込リンク','','textarea')+'<button class="primary" onclick="openRecipeLink($(\'#recipe-link-paste\').value)">内容を確認</button>');
+}
+
 function referenceSection(r){return '<section class="panel"><div class="row between"><h3 style="margin:0">参考資料（自分用）</h3><button class="small" onclick="referenceDialog()">＋ 追加</button></div><p class="help">写真・本・メモ・URLを残し，見ながらレシピを育てられます．参考資料は完全バックアップに含み，レシピ単位の共有には含みません．</p>'+(r.references||[]).map(ref=>'<details class="step"><summary><strong>'+esc(ref.title||'参考資料')+'</strong></summary><div class="stepbody" style="padding-left:20px">'+(ref.photo?image(ref.photo,ref.title):'')+(safeURL(ref.url)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(safeURL(ref.url))+'">元のページを開く ↗</a>':'')+'<p style="white-space:pre-wrap">'+esc(ref.text||'')+'</p></div></details>').join('')+'</section>'}
 function referenceDialog(){modal(titleBar('この料理に参考資料を追加')+'<p>追加先：<strong>'+esc(getR().title)+'</strong></p><button onclick="closeModal();urlImport(current)">URL・HTML・本文から一般用に追加</button>'+field('reference-title','資料の名前（任意）')+field('reference-url','参考URL（取得せずに保存も可能）','','url')+field('reference-text','参考メモ・コピーした本文','','textarea')+'<div class="field"><label for="reference-photos">本・手書きメモ・スクショの写真（複数可）</label><input id="reference-photos" type="file" accept="image/*" multiple></div><p class="help">写真は画像のまま保存します．文字の自動読み取りはしません．読んで整理したいときは，このチャットへ写真を送ってください．</p><button class="primary" id="reference-save" onclick="saveReference()">この料理の参考資料として保存</button>')}
 async function referenceImage(file){const bmp=await createImageBitmap(file),scale=Math.min(1,1800/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas');c.width=Math.round(bmp.width*scale);c.height=Math.round(bmp.height*scale);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);bmp.close();return c.toDataURL('image/jpeg',.85)}
 async function saveReference(){const r=getR(),title=$('#reference-title').value.trim(),url=$('#reference-url').value.trim(),text=$('#reference-text').value.trim(),files=Array.from($('#reference-photos').files);if(url&&!safeURL(url))return toast('http/httpsのURLを入力してください');if(!title&&!url&&!text&&!files.length)return toast('URL・本文・写真などを追加してください');const b=$('#reference-save');b.disabled=true;b.textContent='写真を保存中…';try{const photos=[];for(const file of files)photos.push(await referenceImage(file));const refs=(photos.length?photos:['']).map((photo,i)=>({id:uid(),title:(title||'参考資料')+(photos.length>1?' '+(i+1):''),url,text,photo,date:new Date().toISOString()}));const next=clone(recipes);next.find(x=>x.id===r.id).references=[...(r.references||[]),...refs];localStorage.setItem(KEY,JSON.stringify(next));recipes=next;closeModal();openRecipe(r.id,variantId);toast(refs.length+'件の参考資料を追加しました')}catch{b.disabled=false;b.textContent='この料理の参考資料として保存';toast('保存できませんでした．写真の形式や保存容量を確認してください．既存データは残っています．')}}
 
-window.addEventListener('beforeunload',e=>{if(draft&&$('#etitle')){e.preventDefault();e.returnValue=''}});if(shared){current=shared.id;openRecipe(shared.id)}else home();
+window.addEventListener('beforeunload',e=>{if(draft&&$('#etitle')){e.preventDefault();e.returnValue=''}});if(shared){current=shared.id;openRecipe(shared.id)}else{home();const readHash=()=>{if(location.hash.startsWith('#recipe='))openRecipeLink(location.hash,true)};window.addEventListener('hashchange',readHash);readHash()}
 </script></body></html>
