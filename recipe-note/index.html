@@ -80,6 +80,11 @@
  .recipe-head{gap:10px}
  .recipe-intro{font-size:.88rem;line-height:1.5}
 }
+ 
+.ingredient-size{display:block;color:#526b58;font-size:12px;line-height:1.5;white-space:normal;margin-top:3px}
+.cut-guidance{white-space:normal;margin-top:14px;padding:12px;border:1px solid #d8e4d5;background:#edf3e8;border-radius:10px;line-height:1.6}
+.cut-guidance>strong{font-size:14px;display:block;color:#365d45}.cut-hint{padding:8px 0;border-bottom:1px solid #d8e4d5;overflow-wrap:anywhere}.cut-hint:last-of-type{border:0}.cut-hint b{font-size:14px}.cut-hint small{display:block;color:#526b58;font-size:12px}.cut-scale{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}.cut-coin{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:2px solid #929c97;background:#e2e6e4;font-size:11px;color:#3b4d44;flex:none}.cut-length{height:10px;border:1px solid #365d45;border-left:2px solid #365d45;border-right:2px solid #365d45;width:var(--length);max-width:100%;background:#c3d5bb;flex:none}.cut-scale small{flex-basis:100%;font-size:11px}
+.cut-photo{margin-top:7px}.cut-photo summary{cursor:pointer;font-size:13px;color:#365d45;text-decoration:underline}.cut-photo img{max-width:230px;width:100%;max-height:155px;object-fit:contain;margin:8px 0 4px;border-radius:6px}.cut-photo a{display:block;font-size:12px}.sheet-size,.sheet-cut{display:block;font-size:.86em;color:#53655a;line-height:1.35}.print-sheet .sheet-size{margin-top:.35mm}.print-sheet .sheet-cut{margin-top:.5mm}
 </style></head><body><header class="top"><button class="brand" onclick="safeHome()"><span class="mark">食</span>ごはんの手帖</button><nav class="topnav" aria-label="メイン"><button id="navhome" onclick="safeHome()">レシピ</button><button onclick="findRecipes()">探す ↗</button><button onclick="backupDialog()">保存・取込</button></nav></header><main id="app"></main><dialog id="modal"></dialog><div id="print-host" aria-hidden="true"></div><div id="toast" role="status"></div><script id="shared-data" type="application/json">null</script><script id="curated-data" type="application/json">[]</script><script>
 'use strict';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),uid=()=>crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join(''),clone=o=>JSON.parse(JSON.stringify(o));
@@ -130,6 +135,101 @@ function cards(){
   return `<button class="recipe-row" onclick="openRecipe('${r.id}')"><span class="list-photo">${r.photo?image(r.photo,''):'<span aria-hidden="true">食</span>'}</span><span class="row-info"><strong>${esc(r.title)}</strong><small>${esc(meta)}${r.favorite?' · ♥':''}</small></span><span aria-hidden="true">›</span></button>`;
  }).join('')||'<p class="muted empty-list">表示するレシピがありません。</p>';
 }
+
+/* Size guidance is derived at display time; saved quantities stay unchanged. */
+const foodSizeSources={weight:'https://park.ajinomoto.co.jp/contents/basic/ingredients_bunryou/',delish:'https://help.delishkitchen.tv/hc/ja/articles/30436039087129-',spoon:'https://www.ichibiki.co.jp/recipe/cooking-basics/',cuts:'https://www.kikkoman.co.jp/homecook/basic/vege_cut/'};
+const foodSizes=[
+ [/^(玉ねぎ|たまねぎ|タマネギ)$/,200,'個'],[/^(じゃがいも|ジャガイモ|じゃが芋|馬鈴薯)$/,150,'個'],
+ [/^(にんじん|人参|ニンジン)$/,150,'本'],[/^(大根|だいこん)$/,1200,'本'],
+ [/^(白菜|はくさい)$/,80,'枚'],[/^(キャベツ|きゃべつ)$/,1200,'個'],
+ [/^(かぼちゃ|カボチャ|南瓜)$/,1200,'個'],[/^(なす|ナス|茄子)$/,80,'本'],
+ [/^(トマト|とまと)$/,200,'個'],[/^(ミニトマト|プチトマト)$/,15,'個'],
+ [/^(きゅうり|キュウリ)$/,100,'本'],[/^(ピーマン|ぴーまん)$/,30,'個'],
+ [/^(小松菜|こまつな|ほうれん草|ほうれんそう|水菜|もやし)$/,200,'袋'],
+ [/^(しめじ|ぶなしめじ|まいたけ|舞茸|なめこ)$/,100,'パック'],[/^(しいたけ|椎茸)$/,15,'個'],
+ [/^(豆苗)$/,250,'パック'],[/^(長ねぎ|長ネギ|長葱|白ねぎ)$/,165,'本'],
+ [/^(ごぼう|牛蒡)$/,180,'本'],[/^(ブロッコリー)$/,250,'株'],[/^(にんにく|ニンニク)$/,6,'片'],
+ [/^(しょうが|生姜)$/,15,'かけ'],[/^(鶏|鳥|とり|チキン)(もも|モモ|むね|胸)(肉)?$/,250,'枚'],
+ [/^(鶏|鳥|とり)(ささみ|ささ身)$/,50,'本'],[/^(絹|木綿|絹ごし)?豆腐$/,300,'丁'],
+ [/^(納豆)$/,50,'パック'],[/^(はんぺん|ハンペン)$/,100,'枚'],[/^(卵|玉子|たまご|溶き卵)$/,55,'個'],
+ [/^(米|白米|精白米|生米)$/,150,'合'],[/^(鮭|さけ|サケ|たら|タラ)(切り身)?$/,100,'切れ']
+];
+function quickNumber(q){
+ const x=String(q??'').normalize('NFKC').trim();
+ if(/^\d+(?:\.\d+)?$/.test(x))return Number(x);
+ const f=x.match(/^(\d+)\/(\d+)$/);return f&&Number(f[2])?Number(f[1])/Number(f[2]):NaN;
+}
+function approxCount(n){
+ if(n<0.1)return '少量（'+Math.round(n*100)+'%）';
+ for(const [val,label] of [[.125,'1/8'],[.2,'1/5'],[.25,'1/4'],[1/3,'1/3'],[.5,'半'],[2/3,'2/3'],[.75,'3/4']])if(Math.abs(n-val)<.035)return label;
+ return String(Math.round(n*10)/10);
+}
+function ingredientSizeHint(i,compact=false){
+ const name=String(i.name||'').normalize('NFKC').trim(),unit=String(i.unit||'').normalize('NFKC').trim().toLowerCase(),n=quickNumber(i.qty);
+ if(!Number.isFinite(n)||n<=0)return '';
+ const fmt=q=>String(Math.round(q*10)/10);
+ if(['大さじ','小さじ','カップ'].includes(unit))return '約'+fmt(n*({'大さじ':15,'小さじ':5,'カップ':200}[unit]))+'mL';
+ if(unit==='ml'&&n>=5)return n>=100?'計量カップ約'+fmt(n/200)+'杯（1杯200mL）':'大さじ約'+fmt(n/15);
+ const row=foodSizes.find(([re])=>re.test(name));
+ if(!row)return '';
+ const [,weight,count]=row;
+ if(unit==='g'||unit==='kg'||unit==='グラム'){
+  const ratio=n*(unit==='kg'?1000:1)/weight;
+  if(ratio<.1)return '';
+  const label=approxCount(ratio);
+  return '約'+label+count+(compact?'':'（1'+count+' ≈ '+weight+'g）');
+ }
+ if(unit===count||(count==='片'&&unit==='かけ')||(count==='本'&&unit==='個'&&/なす/.test(name)))return '約'+fmt(n*weight)+'g';
+ return '';
+}
+const cutGuide=[
+ {key:'bite',re:/(一口大|ひと口大|ひとくち大|食べやすい(?:大きさ|サイズ)|食べやすく切)/,label:'一口大',size:'約3cm角',compare:'1円玉の直径の約1.5倍',url:foodSizeSources.cuts+'bite_sized.html',photo:'https://www.kikkoman.co.jp/homecook/basic/vege_cut/img/bite_sized_im05.jpg',credit:'キッコーマン（じゃがいもの例）'},
+ {key:'thin',re:/薄切り/,label:'薄切り',size:'厚さ2〜3mm程度（目安）',compare:'1円玉の直径の約1/10〜1/7',url:foodSizeSources.cuts+'slice.html',photo:'https://www.kikkoman.co.jp/homecook/basic/vege_cut/img/slice_im07.jpg',credit:'キッコーマン'},
+ {key:'half',re:/半月切り/,label:'半月切り',size:'縦半分にして切る。厚さは料理の指定を優先',compare:'厚さの指定がなければ煮物は5mm〜1cm程度を目安に調整',url:foodSizeSources.cuts+'semicircular.html',photo:'https://www.kikkoman.co.jp/homecook/basic/vege_cut/img/semicircular_im06.jpg',credit:'キッコーマン'},
+ {key:'strip',re:/短冊切り/,label:'短冊切り',size:'長さ4〜5cm・幅1cm・厚さ2mm程度',compare:'長さは1円玉2個分ほど',url:foodSizeSources.cuts+'rectangular.html',photo:'https://www.kikkoman.co.jp/homecook/basic/vege_cut/img/rectangular_im03.jpg',credit:'キッコーマン'},
+ {key:'mince',re:/みじん切り|微塵切り/,label:'みじん切り',size:'2〜3mm程度の細かな粒',compare:'切った粒をなるべく均等に',url:foodSizeSources.cuts+'pieces.html',credit:'キッコーマン'},
+ {key:'ring',re:/小口切り/,label:'小口切り',size:'端から薄い輪に切る（薬味なら2〜3mm程度）',compare:'厚さの指定がある場合はその指定を優先',url:foodSizeSources.cuts+'small.html',credit:'キッコーマン'},
+ {key:'rough',re:/ざく切り|ザク切り/,label:'ざく切り',size:'約3〜5cm幅を目安にざっくり切る',compare:'1円玉の直径の約1.5〜2.5倍',url:foodSizeSources.cuts+'big_pieces.html',credit:'キッコーマン'},
+ {key:'random',re:/乱切り/,label:'乱切り',size:'斜めに切り、回しながら同じくらいの大きさに',compare:'一口大なら約3cm程度',url:foodSizeSources.cuts+'chopped.html',credit:'キッコーマン'}
+];
+function cutHints(raw){
+ const text=String(raw??'').normalize('NFKC'),out=[];
+ const clauses=text.split(/[。\n；;]/).filter(Boolean);
+ for(const clause of clauses){
+  // Do not match ingredients described as already thinly sliced, unless the step actually cuts.
+  if(!/(切|刻|カット|等分|幅|厚さ|角)/.test(clause))continue;
+  const dims=[...clause.matchAll(/(\d+(?:\.\d+)?)(?:\s*[〜～\-]\s*(\d+(?:\.\d+)?))?\s*(cm|mm)(?=\s*(?:幅|厚|角|四方|程度|ほど|くらい|に切|にして|[、。]|$))/gi)];
+  for(const m of dims){
+   const lo=Number(m[1])*(m[3].toLowerCase()==='cm'?10:1),hi=Number(m[2]||m[1])*(m[3].toLowerCase()==='cm'?10:1);
+   if(lo<=0||hi>100)continue;
+   const ratio=x=>({'0.25':'1/4','0.5':'半分','0.75':'3/4'}[String(x)]||String(Math.round(x*100)/100));
+   const cmp=lo===hi?(lo===20?'1円玉1個の直径と同じ':'1円玉の直径の約'+ratio(lo/20)+(lo===10?'':'倍')):'1円玉の直径の約'+ratio(lo/20)+'〜'+ratio(hi/20)+'倍';
+   out.push({key:'dim'+lo+'-'+hi,label:'指定サイズ',size:m[0].trim(),compare:cmp,mm:hi});
+  }
+  if(/食べやすい長さ/.test(clause)&&/(水菜|小松菜|ほうれん草|ニラ|豆苗|青菜)/.test(clause))out.push({key:'leaflength',label:'食べやすい長さ（葉物）',size:'約3〜5cmを目安に',compare:'1円玉の直径の約1.5〜2.5倍',url:foodSizeSources.cuts+'big_pieces.html',credit:'キッコーマン'});
+  for(const g of cutGuide){
+   if(!g.re.test(clause))continue;
+   if(dims.length&&g.key!=='bite'){out.push({...g,size:'具体的な寸法は上の指定を優先',compare:''});continue}
+   if(g.key==='bite'){
+    if(/(?:豚|牛).*薄切り/.test(clause)){out.push({...g,size:'薄切り肉は長さ3〜5cm程度',compare:'1円玉の直径の約1.5〜2.5倍',photo:'',url:'https://www.jmi.or.jp/recipe/cooking/shita_main2.html',credit:'日本食肉消費総合センター'});continue}
+    if(/鶏|鳥|チキン/.test(clause)){out.push({...g,size:/大きめ/.test(clause)?'約3〜4cm角（大きめの目安）':'約3cm角',url:'https://oceans-nadia.com/cooking_basics/207',compare:/大きめ/.test(clause)?'1円玉の直径の約1.5〜2倍':g.compare,photo:'https://asset.oceans-nadia.com/upload/save_image/bf/bf88c06cc82b.jpg',credit:'Nadia（鶏肉の例）',mm:/大きめ/.test(clause)?40:30});continue}
+   }
+   out.push({...g,mm:g.key==='bite'?30:undefined});
+  }
+ }
+ return [...new Map(out.map(g=>[g.key,g])).values()].slice(0,5);
+}
+function cutGuideHTML(raw){
+ const hints=cutHints(raw);if(!hints.length)return '';
+ return '<div class="cut-guidance"><strong>切る大きさの目安</strong>'+hints.map(g=>'<div class="cut-hint"><div><b>'+esc(g.label)+'：'+esc(g.size)+'</b><small>'+esc(g.compare||'')+'</small></div>'+
+ (g.mm?'<div class="cut-scale" aria-label="1円玉と長さの比率"><span class="cut-coin">1円</span><div class="cut-length" style="--length:'+Math.min(100,g.mm)*2.2+'px"></div><small>比率見本（実寸ではありません）</small></div>':'')+
+ (g.url?'<details class="cut-photo"><summary>参考写真・切り方を見る</summary>'+(g.photo?'<img src="'+esc(g.photo)+'" loading="lazy" alt="'+esc(g.label)+'の参考写真" referrerpolicy="no-referrer" onerror="this.hidden=true;this.style.display=\'none\'">':'')+'<a href="'+esc(g.url)+'" target="_blank" rel="noopener noreferrer">'+esc(g.credit)+'の写真・解説 ↗</a></details>':'')+'</div>').join('')+'<small>一般的な目安です。レシピに具体的な寸法がある場合はそちらを優先。</small></div>';
+}
+function printCutHint(raw){
+ const hints=cutHints(raw).filter(h=>!h.key.startsWith('dim')&&!h.size.startsWith('具体的な寸法'));
+ return hints.length?'（切り方の目安：'+hints.map(h=>h.label+' '+h.size).join('／')+'。指定寸法優先）':'';
+}
+
 function ingredientGroups(v){
  const groups=new Map();
  for(const i of v.ingredients){
@@ -142,7 +242,7 @@ function ingredientGroups(v){
 function ingredientChecklist(v){
  return Array.from(ingredientGroups(v),([group,items])=>
   (group?'<h3 class="ingredient-group">'+esc(group)+'</h3>':'')+
-  `<ul class="ingredients">${items.map(i=>`<li><label class="check"><input type="checkbox"><span>${esc(i.name)}${i.mode==='manual'?'<small> ※</small>':''}</span></label><span>${esc(ingredientAmount(i))}</span></li>`).join('')}</ul>`
+  `<ul class="ingredients">${items.map(i=>`<li><label class="check"><input type="checkbox"><span>${esc(i.name)}${i.mode==='manual'?'<small> ※</small>':''}${ingredientSizeHint(i)?'<small class="ingredient-size">'+esc(ingredientSizeHint(i))+'</small>':''}</span></label><span>${esc(ingredientAmount(i))}</span></li>`).join('')}</ul>`
  ).join('')||'<p class="help">材料はまだ書かれていません。</p>';
 }
 function ingredientAmount(i){
@@ -186,14 +286,14 @@ function openRecipe(id,vid){
   <div class="detailgrid">
    <aside><section class="panel" id="recipe-ingredients">
     <div class="row between"><h2>材料</h2>${v.ingredients.length?`<button class="small" onclick="copyShopping()">買い物リストをコピー</button>`:''}</div>
-    ${ingredientChecklist(v)}
+    ${ingredientChecklist(v)}${v.ingredients.some(i=>ingredientSizeHint(i))?'<p class="help">目安量は個体差があります。元の分量を優先。 <a href="https://park.ajinomoto.co.jp/contents/basic/ingredients_bunryou/" target="_blank" rel="noopener noreferrer">食材の重さの参考</a></p>':''}
     ${v.ingredients.some(i=>i.mode==='manual')?'<p class="help">※ 分量を変えたときは手動で調整</p>':''}
     ${v.equipment?`<details class="recipe-tools"><summary>必要な道具・機材</summary><p>${esc(v.equipment)}</p></details>`:''}
    </section></aside>
    <section id="recipe-steps">
     <div class="row between"><h2>作り方</h2>${v.steps.length||v.prep?'<button class="small" onclick="expandAll()">工程をすべて開く</button>':''}</div>
-    ${v.prep?`<details class="step" data-cooking-step><summary><span class="num">0</span><strong>下準備</strong></summary><div class="stepbody">${esc(v.prep)}</div></details>`:''}
-    ${v.steps.map((s,i)=>`<details class="step" data-cooking-step><summary><span class="num">${i+1}</span><strong>${esc(s.title||'工程 '+(i+1))}</strong>${s.minutes>0?`<small>${s.minutes}分</small>`:''}</summary><div class="stepbody">${s.photo?image(s.photo,s.title):''}${esc(s.detail)}${s.tip?`<div class="tip">コツ・注意<br>${esc(s.tip)}</div>`:''}${s.minutes>0?`<div class="row"><button class="small" onclick="startTimer('${v.id}-${i}',${Number(s.minutes)})">${s.minutes}分タイマー</button><span class="timer" data-timer="${v.id}-${i}"></span></div>`:''}</div></details>`).join('')}
+    ${v.prep?`<details class="step" data-cooking-step><summary><span class="num">0</span><strong>下準備</strong></summary><div class="stepbody">${esc(v.prep)}${cutGuideHTML(v.prep)}</div></details>`:''}
+    ${v.steps.map((s,i)=>`<details class="step" data-cooking-step><summary><span class="num">${i+1}</span><strong>${esc(s.title||'工程 '+(i+1))}</strong>${s.minutes>0?`<small>${s.minutes}分</small>`:''}</summary><div class="stepbody">${s.photo?image(s.photo,s.title):''}${esc(s.detail)}${cutGuideHTML(s.title+" "+s.detail)}${s.tip?`<div class="tip">コツ・注意<br>${esc(s.tip)}</div>`:''}${s.minutes>0?`<div class="row"><button class="small" onclick="startTimer('${v.id}-${i}',${Number(s.minutes)})">${s.minutes}分タイマー</button><span class="timer" data-timer="${v.id}-${i}"></span></div>`:''}</div></details>`).join('')}
     ${!v.steps.length&&!v.prep?'<p class="help">作り方はまだ書かれていません。</p>':''}
     ${[['完成の目安',v.done],['失敗しやすい点・対処',v.pitfalls],['代用・アレンジ',v.substitutions],['保存・温め直し',v.storage],['この分量のメモ',v.notes]].filter(x=>x[1]).map(([t,b])=>`<details class="step"><summary><strong>${t}</strong></summary><div class="stepbody">${esc(b)}</div></details>`).join('')}
    </section>
@@ -234,7 +334,7 @@ async function copyShopping(){
  const recipe=getR(),variant=getV();
  const lines=variant.ingredients.map(ingredient=>{
   const quantity=ingredientAmount(ingredient);
-  return '□ '+ingredient.name+(quantity?'：'+quantity:'');
+  const hint=ingredientSizeHint(ingredient,true);return '□ '+ingredient.name+(quantity?'：'+quantity:'')+(hint?'（目安 '+hint+'）':'');
  });
  const version=variant.scope==='home'?'わが家用':'一般用';
  const list=[recipe.title+' / '+version+' / '+variant.name,...lines].join('\n');
@@ -342,18 +442,18 @@ function printSheet(recipe,v,e,photo,dense,notes){
  const meta=[String(v.amount)+v.unit,total(v)>0?'約'+total(v)+'分':'',v.scope==='home'?'わが家用':'一般用',v.name].filter(Boolean).join(' ／ ');
  const groups=Array.from(ingredientGroups(v),([name,items])=>
   (name?'<h3 class="sheet-group">'+esc(name)+'</h3>':'')+
-  items.map(i=>'<div class="sheet-ingredient"><span>'+esc(i.name)+'</span><span>'+esc(ingredientAmount(i))+'</span></div>').join('')
+  items.map(i=>'<div class="sheet-ingredient"><span>'+esc(i.name)+(ingredientSizeHint(i,true)?'<small class="sheet-size">'+esc(ingredientSizeHint(i,true))+'</small>':'')+'</span><span>'+esc(ingredientAmount(i))+'</span></div>').join('')
  ).join('');
  const steps=e.steps.map((step,i)=>{
   if(!step.trim())return '';
   const [heading,...body]=step.trim().split('\n');
   const minutes=Number(v.steps[i]?.minutes);
-  return '<li><p><strong class="sheet-step-title">'+esc(heading)+(minutes>0?'（'+minutes+'分）':'')+'</strong>'+esc(body.join('\n'))+'</p></li>';
+  return '<li><p><strong class="sheet-step-title">'+esc(heading)+(minutes>0?'（'+minutes+'分）':'')+'</strong>'+esc(body.join('\n'))+(printCutHint(step)?'<small class="sheet-cut">'+esc(printCutHint(step))+'</small>':'')+'</p></li>';
  }).join('');
  return '<article class="print-sheet'+(dense?' dense':'')+'"><header>'+img+'<div class="sheet-title"><h1>'+esc(recipe.title)+'</h1><p class="sheet-meta">'+esc(meta)+'</p></div>'+
   '</header><div class="sheet-body"><div><h2>材料</h2>'+(groups||'<p>未記入</p>')+
   (e.equipment.trim()?'<div class="sheet-equipment"><h2>道具</h2><p>'+esc(e.equipment)+'</p></div>':'')+
-  '</div><div><h2>作り方</h2>'+para('下準備',e.prep)+
+  '</div><div><h2>作り方</h2>'+para('下準備',e.prep+(e.prep&&printCutHint(e.prep)?'\n'+printCutHint(e.prep):''))+
   (steps?'<ol>'+steps+'</ol>':'<p>未記入</p>')+para('完成の目安',e.done)+'</div></div>'+
   (notes?'<section class="sheet-notes"><h2>作ったメモ</h2><div class="sheet-note-line"></div><div class="sheet-note-line"></div></section>':'')+
   (sourceName?'<p class="sheet-foot"><small>出典：'+esc(sourceName)+'</small></p>':'')+'</article>';
